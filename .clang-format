@@ -1,0 +1,23 @@
+BasedOnStyle: LLVM
+ColumnLimit: 120
+PointerAlignment: Left
+BreakTemplateDeclarations: Yes
+AllowShortFunctionsOnASingleLine: Inline
+QualifierAlignment: Left
+NamespaceIndentation: Inner
+BinPackParameters: OnePerLine
+InsertNewlineAtEOF: true
+LineEnding: LF
+
+IncludeBlocks: Regroup
+IncludeCategories:
+  - Regex: '^"snitch\.hpp"'
+    Priority: 2
+  - Regex: "^<dl/"
+    Priority: 3
+  - Regex: '^"'
+    Priority: 4
+  - Regex: '^<.*\.(h|hpp)>'
+    Priority: 2
+  - Regex: "^<"
+    Priority: 1

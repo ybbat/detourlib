@@ -1,0 +1,6 @@
+file(GLOB examples CONFIGURE_DEPENDS *.cpp)
+foreach(source IN LISTS examples)
+  cmake_path(GET source STEM name)
+  add_executable(dl.examples.${name} ${source})
+  target_link_libraries(dl.examples.${name} PRIVATE dl::dl)
+endforeach()

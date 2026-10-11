@@ -1,0 +1,7 @@
+CompileFlags:
+  CompilationDatabase: build/tidy
+---
+If:
+  PathMatch: .*\.cppm
+CompileFlags:
+  CompilationDatabase: build/clang-linux

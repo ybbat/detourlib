@@ -1,0 +1,13 @@
+Checks: >
+  -*,
+  bugprone-*,
+  -bugprone-easily-swappable-parameters,
+  clang-analyzer-*,
+  performance-*,
+
+HeaderFilterRegex: ".*"
+
+CheckOptions:
+  # workaround(clang-p2996): its `template for` names a variable __N
+  # remove when: no reported issue, check again on updates or when reflection upstreamed
+  bugprone-reserved-identifier.AllowedIdentifiers: "__N"
