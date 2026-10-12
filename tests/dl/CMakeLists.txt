@@ -66,4 +66,5 @@ if(PROJECT_IS_TOP_LEVEL)
   set_tests_properties(headers PROPERTIES RESOURCE_LOCK build_tree)
 endif()
 
-dl_test(smoke)
+dl_test(discovery)
+dl_test(types)
