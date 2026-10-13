@@ -1,10 +1,11 @@
-// dl's vocabulary (annotations, modify) and type checking for reflections (kinds)
+// dl's vocabulary and type checking for reflections (kinds)
 #pragma once
 
 #include <concepts>
 #include <cstdint>
 #include <meta>
 #include <optional>
+#include <vector>
 
 #include "dl/detail/compat.hpp"
 
@@ -70,6 +71,12 @@ struct scope_kind {
 };
 using scope_ = reflection<scope_kind>;
 
+struct function_kind {
+  static constexpr auto expected = "expected a function";
+  static consteval auto test(std::meta::info r) -> bool { return is_function(r); }
+};
+using function = reflection<function_kind>;
+
 } // namespace dl::inline v0::detail
 
 namespace dl::inline v0 {
@@ -79,6 +86,11 @@ namespace annotations {
   // designates when the hook runs in relation to the original
   enum class when : std::uint8_t { before, after, replace };
   using enum when;
+
+  // [[=restult]]
+  // designate which parameter is used for the target's return value
+  inline constexpr struct result_t {
+  } result{};
 } // namespace annotations
 
 // used as the base of a struct containing hooks, names the class/namespace whose functions the hooks modify
@@ -86,6 +98,60 @@ namespace annotations {
 template <std::meta::info Scope>
   requires(detail::scope_kind::test(Scope))
 struct modify {};
+
+namespace detail {
+  // temporary: will eventually replace this with `auto original` support
+
+  // original is the target as a callable free function i.e. R (*func)(Args...)
+  // with self as first arg if a member func
+  template <typename R, typename... Args>
+  struct original {
+    R (*fn)(Args...);
+    constexpr auto operator()(Args... args) const -> R { return fn(static_cast<Args&&>(args)...); }
+  };
+
+  // TODO: better structure layout for all these kinds and namespaces being mixed up etc
+  struct original_kind {
+    static constexpr auto expected = "expected a dl::original_fn<...>";
+    static consteval auto test(info r) -> bool {
+      return is_type(r) && has_template_arguments(r) && template_of(r) == ^^original;
+    }
+  };
+  using original_type = reflection<original_kind>;
+
+  // a non-static member without an explicit object parameter
+  consteval auto has_implicit_self(function f) -> bool {
+    return is_class_member(f) && !is_static_member(f) &&
+           (parameters_of(f).empty() || !is_explicit_object_parameter(parameters_of(f)[0]));
+  }
+
+  // the type of *this inside f
+  consteval auto self_type_of(function f) -> info {
+    auto self = parent_of(f);
+    if (is_const(f))
+      self = add_const(self);
+    if (is_volatile(f))
+      self = add_volatile(self);
+    return is_rvalue_reference_qualified(f) ? add_rvalue_reference(self) : add_lvalue_reference(self);
+  }
+
+  // "parse" the target and instantiate ^^original<R, self, Args...>
+  consteval auto original_for(function f) -> original_type {
+    std::vector<info> sig{return_type_of(f)};
+    if (has_implicit_self(f))
+      sig.push_back(self_type_of(f));
+    for (auto p : parameters_of(f))
+      sig.push_back(type_of(p));
+    return substitute(^^original, sig);
+  }
+} // namespace detail
+
+// to be used as a parameter so hook has access to original function
+// e.g. `original_fn<^^blah::func> original`
+// called like `original(args...)` or `original(self, args...)` if a member
+template <std::meta::info Target>
+  requires(detail::function_kind::test(Target))
+using original_fn = [:detail::original_for(Target):];
 
 } // namespace dl::inline v0
 
@@ -115,12 +181,18 @@ struct hook_struct_kind : class_kind {
 using hook_struct = reflection<hook_struct_kind>;
 
 // a function with a when annotation
-struct hook_kind {
+struct hook_kind : function_kind {
   static constexpr auto expected = "expected a hook (a function with a when annotation)";
   static consteval auto test(info r) -> bool {
-    return is_function(r) && !annotations_of_with_type(r, ^^annotations::when).empty();
+    return detail::function_kind::test(r) && !annotations_of_with_type(r, ^^annotations::when).empty();
   }
 };
 using hook = reflection<hook_kind>;
+
+struct parameter_kind {
+  static constexpr auto expected = "expected a function parameter";
+  static consteval auto test(info r) -> bool { return is_function_parameter(r); }
+};
+using parameter = reflection<parameter_kind>;
 
 } // namespace dl::inline v0::detail

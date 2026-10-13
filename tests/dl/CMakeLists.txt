@@ -59,3 +59,4 @@ endif()
 
 dl_test(discovery)
 dl_test(types)
+dl_test(shape)

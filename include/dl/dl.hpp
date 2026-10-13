@@ -60,6 +60,34 @@ namespace detail {
     return out;
   }
 
+  // information about a hook from its declaration
+  struct shape {
+    annotations::when when;
+    hook fn;
+    std::optional<parameter> self = {};
+    std::optional<parameter> result = {};
+    std::optional<parameter> original = {};
+    std::vector<parameter> args = {};
+  };
+
+  consteval auto shape_of(hook h) -> shape {
+    shape s{extract<annotations::when>(annotations_of_with_type(info(h), ^^annotations::when)[0]), h};
+    for (auto p : parameters_of(h)) {
+      // this
+      if (is_explicit_object_parameter(p))
+        s.self = p;
+      // [[=result]]
+      else if (!annotations_of_with_type(info(p), ^^annotations::result_t).empty())
+        s.result = p;
+      // original_fn<...>
+      else if (original_kind::test(type_of(p)))
+        s.original = p;
+      else
+        s.args.push_back(p);
+    }
+    return s;
+  }
+
 } // namespace detail
 
 } // namespace dl::inline v0
