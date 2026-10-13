@@ -6,24 +6,24 @@ Note that everything here relies on experimental features, so breakage on update
 
 ### Tested
 
-| Compiler | Target | Standard Library | #include | import |
-| --- | --- | --- | --- | --- |
-| GCC 16 | Linux x86-64 | libstdc++ | ✅ | ✅ ²|
-| GCC 16 MinGW-w64 | Windows x86-64 (Itanium ABI) | libstdc++ | ✅ | ✅ ²|
-| clang-p2996¹ | Linux x86-64 | libc++ | ✅ | ✅ ²|
-| clang-p2996¹ clang-cl | Windows x86-64 (MSVC ABI) | libc++ | ✅ | ✅ ² ³|
+| Compiler | Target | Standard Library |
+| --- | --- | --- |
+| GCC 16 | Linux x86-64 | libstdc++ |
+| GCC 16 MinGW-w64 | Windows x86-64 (Itanium ABI) | libstdc++ |
+| clang-p2996¹ | Linux x86-64 | libc++ |
+| clang-p2996¹ clang-cl | Windows x86-64 (MSVC ABI) | libc++ |
 
 ¹ [bloomberg/clang-p2996](https://github.com/bloomberg/clang-p2996/tree/p2996) with currently unmerged PRs: [#363](https://github.com/bloomberg/clang-p2996/pull/363) (mangling) + [#362](https://github.com/bloomberg/clang-p2996/pull/362) (annotations on function parameters, can cherrypick commit [f3ccc9f...](https://github.com/bloomberg/clang-p2996/pull/362/changes/f3ccc9f9b5c80ba8130949769d896f87e65c32df) specifically).
 
-² Must either use `import std` or have any standard lib header includes before you include/import `dl`. A standard lib header include (even transitively) after the include/import for this library will result in redeclaration errors. This is an issue in both clang and GCC. 
-
-³ clang-cl has no `import std` support on Windows
+No module provided at this point, support just isn't there yet and it would add a lot of boilerplate for not much value. A wrapper dl.cppm would work if you require a module, it would need to include the standard headers and then `export { #include <dl/dl.hpp> }`.
 
 ### Might work, untested
 
 | What | Why |
 | --- | --- |
-| Native windows builds | same compilers and targets and cross compiled |
+| Native windows builds | same compilers and targets as cross compiled |
+| GCC 16, other targets | should work as far as I know |
+| clang-p2996, other targets | will have to build libc++ using the fork but should work |
 
 ### Will not work
 

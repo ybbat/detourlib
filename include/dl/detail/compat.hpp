@@ -1,7 +1,8 @@
 // For differences between reflection implementations
 #pragma once
 
-#include "dl/detail/std.hpp"
+#include <meta>
+#include <vector>
 
 namespace dl::inline v0::detail {
 

@@ -1,3 +1,4 @@
+// include snitch + some extensions for printing reflections
 #pragma once
 #include <meta>
 #include <string_view>
@@ -7,8 +8,6 @@
 #include <snitch/snitch_all.hpp> // IWYU pragma: export
 
 namespace snitch {
-
-// helper functions to let snitch print reflections nicely
 
 consteval auto append(small_string_span ss, std::meta::info r) -> bool {
   return append(ss, std::string_view(std::define_static_string(display_string_of(r))));
@@ -41,18 +40,3 @@ consteval auto append(small_string_span ss, const std::vector<R>& rs) -> bool {
 }
 
 } // namespace snitch
-
-// Reflection (types.hpp) helper methods (probably doesn't belong here, can move later)
-
-template <typename Reflection>
-consteval auto is(std::meta::info r) -> bool {
-  return Reflection::try_from(r).has_value();
-}
-
-template <typename Reflection>
-consteval auto converts_to(std::meta::info r) -> bool {
-  static_cast<void>(Reflection(r));
-  return true;
-}
-template <typename Reflection, std::meta::info R>
-concept converts = requires { typename std::bool_constant<converts_to<Reflection>(R)>; };

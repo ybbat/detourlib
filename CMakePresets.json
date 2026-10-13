@@ -4,30 +4,30 @@
   "configurePresets": [
     {"name": "_base", "hidden": true, "generator": "Ninja", "binaryDir": "${sourceDir}/build/${presetName}", "cacheVariables": {"CMAKE_BUILD_TYPE": "Debug", "CMAKE_EXPORT_COMPILE_COMMANDS": true}, "warnings": {"experimental": false}},
     {"name": "gcc-linux", "displayName": "GCC, Linux", "inherits": ["_base"], "cacheVariables": {"CMAKE_CXX_COMPILER": "g++"}},
-    {"name": "clang-linux", "displayName": "clang-p2996 fork + libc++, Linux", "inherits": ["_base"], "toolchainFile": "${sourceDir}/cmake/toolchains/clang-p2996.cmake"},
-    {"name": "mingw", "displayName": "MinGW GCC, Windows (Itanium ABI)", "inherits": ["_base"], "toolchainFile": "${sourceDir}/cmake/toolchains/mingw-w64.cmake"},
-    {"name": "clang-cl", "displayName": "clang-p2996 fork, clang-cl, Windows (MSVC ABI)", "inherits": ["_base"], "toolchainFile": "${sourceDir}/cmake/toolchains/clang-cl-p2996.cmake"},
-    {"name": "tidy", "displayName": "clang-tidy (clang-p2996), headers only", "inherits": ["clang-linux"], "cacheVariables": {"DL_MODULE": false, "CMAKE_CXX_CLANG_TIDY": "$env{CLANG_REFLECTIONS}/bin/clang-tidy"}}
+    {"name": "clang-linux", "displayName": "clang-p2996 fork + libc++, Linux", "inherits": ["_base"], "toolchainFile": "${sourceDir}/cmake/toolchains/clang-linux.cmake"},
+    {"name": "gcc-mingw", "displayName": "MinGW GCC, Windows (Itanium ABI)", "inherits": ["_base"], "toolchainFile": "${sourceDir}/cmake/toolchains/gcc-mingw.cmake"},
+    {"name": "clang-cl-msvc", "displayName": "clang-p2996 fork, clang-cl, Windows (MSVC ABI)", "inherits": ["_base"], "toolchainFile": "${sourceDir}/cmake/toolchains/clang-cl-msvc.cmake"},
+    {"name": "tidy", "displayName": "clang-tidy (clang-p2996)", "inherits": ["clang-linux"], "cacheVariables": {"CMAKE_CXX_CLANG_TIDY": "$env{CLANG_REFLECTIONS}/bin/clang-tidy"}}
   ],
   "buildPresets": [
     {"name": "gcc-linux", "configurePreset": "gcc-linux"},
     {"name": "clang-linux", "configurePreset": "clang-linux"},
-    {"name": "mingw", "configurePreset": "mingw"},
-    {"name": "clang-cl", "configurePreset": "clang-cl"},
+    {"name": "gcc-mingw", "configurePreset": "gcc-mingw"},
+    {"name": "clang-cl-msvc", "configurePreset": "clang-cl-msvc"},
     {"name": "tidy", "configurePreset": "tidy"}
   ],
   "testPresets": [
     {"name": "_test", "hidden": true, "output": {"outputOnFailure": true}, "execution": {"noTestsAction": "error", "stopOnFailure": true}},
     {"name": "gcc-linux", "configurePreset": "gcc-linux", "inherits": "_test"},
     {"name": "clang-linux", "configurePreset": "clang-linux", "inherits": "_test"},
-    {"name": "mingw", "configurePreset": "mingw", "inherits": "_test"},
-    {"name": "clang-cl", "configurePreset": "clang-cl", "inherits": "_test"}
+    {"name": "gcc-mingw", "configurePreset": "gcc-mingw", "inherits": "_test"},
+    {"name": "clang-cl-msvc", "configurePreset": "clang-cl-msvc", "inherits": "_test"}
   ],
   "workflowPresets": [
     {"name": "gcc-linux", "steps": [{"type": "configure", "name": "gcc-linux"}, {"type": "build", "name": "gcc-linux"}, {"type": "test", "name": "gcc-linux"}]},
     {"name": "clang-linux", "steps": [{"type": "configure", "name": "clang-linux"}, {"type": "build", "name": "clang-linux"}, {"type": "test", "name": "clang-linux"}]},
-    {"name": "mingw", "steps": [{"type": "configure", "name": "mingw"}, {"type": "build", "name": "mingw"}, {"type": "test", "name": "mingw"}]},
-    {"name": "clang-cl", "steps": [{"type": "configure", "name": "clang-cl"}, {"type": "build", "name": "clang-cl"}, {"type": "test", "name": "clang-cl"}]},
+    {"name": "gcc-mingw", "steps": [{"type": "configure", "name": "gcc-mingw"}, {"type": "build", "name": "gcc-mingw"}, {"type": "test", "name": "gcc-mingw"}]},
+    {"name": "clang-cl-msvc", "steps": [{"type": "configure", "name": "clang-cl-msvc"}, {"type": "build", "name": "clang-cl-msvc"}, {"type": "test", "name": "clang-cl-msvc"}]},
     {"name": "tidy", "steps": [{"type": "configure", "name": "tidy"}, {"type": "build", "name": "tidy"}]}
   ]
 }

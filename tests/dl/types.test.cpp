@@ -6,6 +6,8 @@
 
 #include <dl/dl.hpp>
 
+#include "utils.hpp"
+
 namespace types {
 using namespace dl::annotations;
 using dl::detail::class_;
@@ -14,6 +16,8 @@ using dl::detail::hook_struct;
 using dl::detail::modify_base;
 using dl::detail::namespace_;
 using dl::detail::scope_;
+using dl::testing::converts;
+using dl::testing::is;
 
 namespace ns {
   struct a_class {

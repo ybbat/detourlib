@@ -1,8 +1,12 @@
 // dl's vocabulary (annotations, modify) and type checking for reflections (kinds)
 #pragma once
 
+#include <concepts>
+#include <cstdint>
+#include <meta>
+#include <optional>
+
 #include "dl/detail/compat.hpp"
-#include "dl/detail/std.hpp"
 
 namespace dl::inline v0::detail {
 using std::meta::info;

@@ -12,11 +12,12 @@
 
 #ifndef DL_HAS_REFLECTION
 #error "C++26 reflection required: GCC 16 with -freflection, or clang-p2996 with -freflection-latest"
-#elif defined(DL_IMPORT_MODULE) && !defined(DL_INCLUDED_FROM_INTERFACE_UNIT)
-import dl;
 #else
 
-#include "dl/detail/std.hpp"
+#include <meta>
+#include <utility>
+#include <vector>
+
 #include "dl/detail/types.hpp"
 
 namespace dl::inline v0 {
