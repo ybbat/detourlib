@@ -14,24 +14,23 @@
 #error "C++26 reflection required: GCC 16 with -freflection, or clang-p2996 with -freflection-latest"
 #else
 
+#include <algorithm>
 #include <meta>
-#include <utility>
+#include <optional>
 #include <vector>
 
+#include "dl/detail/compat.hpp"
 #include "dl/detail/types.hpp"
 
 namespace dl::inline v0 {
 
 namespace detail {
-  using std::meta::info;
-
   // the class or namespace a hook struct modifies
   // h's modify<...> base
   consteval auto modify_base_of(hook_struct h) -> modify_base {
-    for (auto b : bases_of(h, std::meta::access_context::unchecked()))
-      if (auto m = modify_base::try_from(b))
-        return *m;
-    std::unreachable(); // a hook_struct neccessarily has a modify base
+    auto bases = bases_of(h, std::meta::access_context::unchecked());
+    // hook_struct neccessarily has a modify base so don't need to handle not found case
+    return *std::ranges::find_if(bases, &modify_base::test);
   }
 
   consteval auto scope_of(hook_struct h) -> scope_ {
@@ -44,7 +43,8 @@ namespace detail {
     for (auto m : members_of(ns, std::meta::access_context::unchecked())) {
       // note: namespace aliases are skipped by design
       if (auto inner = namespace_::try_from(m))
-        out.append_range(hook_structs_of(*inner));
+        for (auto h : hook_structs_of(*inner))
+          out.push_back(h);
       else if (auto h = hook_struct::try_from(m))
         out.push_back(*h);
     }
@@ -71,17 +71,17 @@ namespace detail {
   };
 
   consteval auto shape_of(hook h) -> shape {
-    shape s{extract<annotations::when>(annotations_of_with_type(info(h), ^^annotations::when)[0]), h};
+    shape s{extract<annotations::when>(annotations_of_with_type(h, ^^annotations::when)[0]), h};
     for (auto p : parameters_of(h)) {
       // this
       if (is_explicit_object_parameter(p))
-        s.self = p;
+        s.self.emplace(p);
       // [[=result]]
-      else if (!annotations_of_with_type(info(p), ^^annotations::result_t).empty())
-        s.result = p;
+      else if (!annotations_of_with_type(p, ^^annotations::result_t).empty())
+        s.result.emplace(p);
       // original_fn<...>
-      else if (original_kind::test(type_of(p)))
-        s.original = p;
+      else if (original_type::test(type_of(p)))
+        s.original.emplace(p);
       else
         s.args.push_back(p);
     }

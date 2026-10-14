@@ -25,6 +25,17 @@ endif()
 
 add_subdirectory(include/dl)
 
+# needed to get clang tidy diagnostics on header files without a .cpp
+if(CMAKE_CXX_CLANG_TIDY AND PROJECT_IS_TOP_LEVEL)
+  add_custom_target(
+    dl.tidy_headers
+    ALL
+    COMMAND ${CMAKE_CXX_CLANG_TIDY} -p ${PROJECT_BINARY_DIR} --quiet $<TARGET_PROPERTY:dl,HEADER_SET>
+    COMMAND_EXPAND_LISTS
+    VERBATIM
+  )
+endif()
+
 if(DL_INSTALL)
   include(cmake/install.cmake)
 endif()

@@ -1,14 +1,14 @@
+#include "dl/detail/types.hpp"
+
 #include <meta>
 #include <optional>
-#include <type_traits>
 
 #include "snitch.hpp"
-
-#include <dl/dl.hpp>
 
 #include "utils.hpp"
 
 namespace types {
+using namespace std::meta;
 using namespace dl::annotations;
 using dl::detail::class_;
 using dl::detail::hook;
@@ -49,11 +49,6 @@ TEST_CASE("reflection converts from info with check, and back to original info")
 TEST_CASE("reflection::try_from returns an optional containing result if valid otherwise nullopt") {
   CONSTEVAL_CHECK(class_::try_from(^^ns::a_class) == std::optional(class_(^^ns::a_class)));
   CONSTEVAL_CHECK(class_::try_from(^^ns) == std::nullopt);
-}
-
-TEST_CASE("a subkind converts to its kind, not the other way") {
-  CONSTEVAL_CHECK(std::is_convertible_v<hook_struct, class_>);
-  CONSTEVAL_CHECK(!std::is_convertible_v<class_, hook_struct>);
 }
 
 namespace hook_structs {

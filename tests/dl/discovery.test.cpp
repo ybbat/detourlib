@@ -1,12 +1,12 @@
-#include <meta>
 #include <vector>
 
 #include "snitch.hpp"
 
 #include <dl/dl.hpp>
 
-namespace discovery {
+#include "dl/detail/types.hpp"
 
+namespace discovery {
 using namespace dl::annotations;
 using dl::detail::hook;
 using dl::detail::hook_struct;

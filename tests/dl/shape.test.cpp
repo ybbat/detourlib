@@ -7,7 +7,10 @@
 
 #include <dl/dl.hpp>
 
+#include "dl/detail/types.hpp"
+
 namespace shapes {
+using namespace std::meta;
 
 using namespace dl::annotations;
 using dl::detail::shape_of;
