@@ -2,7 +2,7 @@
 #include <meta>
 #include <type_traits>
 
-namespace dl::testing {
+namespace dl_test {
 
 // whether r is a reflection of the given kind
 template <typename Reflection>
@@ -19,4 +19,4 @@ consteval auto converts_to(std::meta::info r) -> bool {
 template <typename Reflection, std::meta::info R>
 concept converts = requires { typename std::bool_constant<converts_to<Reflection>(R)>; };
 
-} // namespace dl::testing
+} // namespace dl_test

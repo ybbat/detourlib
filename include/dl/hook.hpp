@@ -1,0 +1,41 @@
+// should be the public facing stuff
+#pragma once
+
+#include <cstdint>
+#include <meta>
+
+#include "dl/detail/kind.hpp"
+#include "dl/detail/original.hpp"
+
+namespace dl::inline v0 {
+
+namespace detail {
+  struct result_tag {};
+} // namespace detail
+
+inline namespace annotations {
+  // [[=before]], [[=after]], [[=replace]]
+  // designates when the hook runs in relation to the original
+  enum class when : std::uint8_t { before, after, replace };
+  using enum when;
+
+  // [[=result]]
+  // designates which parameter is used for the target's return value
+  inline constexpr detail::result_tag result{};
+} // namespace annotations
+
+// used as the base of a struct containing hooks, names the class/namespace whose functions the hooks modify
+// e.g. `struct blah_hooks : modify<^^blah> {...hooks...};` will let us know to search `blah` for the functions
+template <std::meta::info Scope>
+struct modify {
+  static_assert(detail::scope::test(Scope), detail::error_of<detail::scope>(Scope));
+};
+
+// to be used as a parameter so hook has access to original function
+// e.g. `original_fn<^^blah::func> original`
+// will at some point be replaced with `auto original`
+// called like `original(args...)` or `original(self, args...)` if a member
+template <std::meta::info Target>
+using original_fn = detail::original_fn_t<Target>::type;
+
+} // namespace dl::inline v0
