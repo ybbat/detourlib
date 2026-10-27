@@ -5,26 +5,15 @@
 
 #include "snitch.hpp"
 
-#include <dl/detail/kind.hpp>
 #include <dl/detail/reading.hpp>
 #include <dl/hook.hpp>
 
-#include "utils.hpp"
-
 namespace reading {
 using namespace dl::annotations;
-using dl::detail::hook;
-using dl::detail::hook_struct;
-using dl::detail::hook_structs_of;
-using dl::detail::hooks_of;
-using dl::detail::modify_base;
-using dl::detail::parameter;
-using dl::detail::scope;
-using dl::detail::scope_of;
-using dl::detail::shape;
-using dl_test::is;
-using hook_structs = std::vector<hook_struct>;
-using hooks = std::vector<hook>;
+using namespace dl::detail;
+using std::meta::info;
+using hook_structs = std::vector<info>;
+using hooks = std::vector<info>;
 
 namespace target {
   struct widget {
@@ -50,21 +39,21 @@ namespace kinds {
 
 TEST_CASE("modify_base takes a modify<...> base specifier") {
   constexpr auto access = std::meta::access_context::unchecked();
-  CONSTEVAL_CHECK(is<modify_base>(bases_of(^^kinds::direct, access)[0]));
-  CONSTEVAL_CHECK(is<modify_base>(bases_of(^^kinds::after_other_base, access)[1]));
-  CONSTEVAL_CHECK(!is<modify_base>(bases_of(^^kinds::after_other_base, access)[0]));
-  CONSTEVAL_CHECK(!is<modify_base>(bases_of(^^kinds::other_template_base, access)[0]));
-  CONSTEVAL_CHECK(!is<modify_base>(^^dl::modify<^^target>));
+  CONSTEVAL_CHECK(is_modify_base(bases_of(^^kinds::direct, access)[0]));
+  CONSTEVAL_CHECK(is_modify_base(bases_of(^^kinds::after_other_base, access)[1]));
+  CONSTEVAL_CHECK(!is_modify_base(bases_of(^^kinds::after_other_base, access)[0]));
+  CONSTEVAL_CHECK(!is_modify_base(bases_of(^^kinds::other_template_base, access)[0]));
+  CONSTEVAL_CHECK(!is_modify_base(^^dl::modify<^^target>));
 }
 
 TEST_CASE("hook_struct takes a complete class with its own modify base") {
-  CONSTEVAL_CHECK(is<hook_struct>(^^kinds::direct));
-  CONSTEVAL_CHECK(is<hook_struct>(^^kinds::after_other_base));
-  CONSTEVAL_CHECK(!is<hook_struct>(^^kinds::no_modify_base));
-  CONSTEVAL_CHECK(!is<hook_struct>(^^kinds::declared_only));
-  CONSTEVAL_CHECK(!is<hook_struct>(^^kinds::derived));
-  CONSTEVAL_CHECK(!is<hook_struct>(^^kinds::generic));
-  CONSTEVAL_CHECK(!is<hook_struct>(^^kinds::alias));
+  CONSTEVAL_CHECK(dl::detail::is_hook_struct(^^kinds::direct));
+  CONSTEVAL_CHECK(dl::detail::is_hook_struct(^^kinds::after_other_base));
+  CONSTEVAL_CHECK(!dl::detail::is_hook_struct(^^kinds::no_modify_base));
+  CONSTEVAL_CHECK(!dl::detail::is_hook_struct(^^kinds::declared_only));
+  CONSTEVAL_CHECK(!dl::detail::is_hook_struct(^^kinds::derived));
+  CONSTEVAL_CHECK(!dl::detail::is_hook_struct(^^kinds::generic));
+  CONSTEVAL_CHECK(!dl::detail::is_hook_struct(^^kinds::alias));
 }
 
 constexpr auto later = after;
@@ -80,13 +69,13 @@ struct annotated : dl::modify<^^target::widget> {
 };
 
 TEST_CASE("hook takes a function with a when annotation") {
-  CONSTEVAL_CHECK(is<hook>(^^annotated::member));
-  CONSTEVAL_CHECK(is<hook>(^^annotated::static_member));
-  CONSTEVAL_CHECK(is<hook>(^^annotated::through_variable));
-  CONSTEVAL_CHECK(!is<hook>(^^annotated::unannotated));
-  CONSTEVAL_CHECK(!is<hook>(^^annotated::other_annotation));
-  CONSTEVAL_CHECK(!is<hook>(^^annotated::multiple));
-  CONSTEVAL_CHECK(!is<hook>(^^annotated::generic));
+  CONSTEVAL_CHECK(is_hook(^^annotated::member));
+  CONSTEVAL_CHECK(is_hook(^^annotated::static_member));
+  CONSTEVAL_CHECK(is_hook(^^annotated::through_variable));
+  CONSTEVAL_CHECK(!is_hook(^^annotated::unannotated));
+  CONSTEVAL_CHECK(!is_hook(^^annotated::other_annotation));
+  CONSTEVAL_CHECK(!is_hook(^^annotated::multiple));
+  CONSTEVAL_CHECK(!is_hook(^^annotated::generic));
 }
 
 namespace finds_nested {
@@ -139,8 +128,8 @@ TEST_CASE("hook_structs_of skips aliases") {
 }
 
 TEST_CASE("scope_of reads modify's argument") {
-  CONSTEVAL_CHECK(scope_of(^^finds_nested::widget) == scope(^^target::widget));
-  CONSTEVAL_CHECK(scope_of(^^finds_nested::inner::free_fns) == scope(^^target));
+  CONSTEVAL_CHECK(scope_of(^^finds_nested::widget) == ^^target::widget);
+  CONSTEVAL_CHECK(scope_of(^^finds_nested::inner::free_fns) == ^^target);
 }
 
 struct members : dl::modify<^^target::widget> {
@@ -162,17 +151,17 @@ TEST_CASE("hooks_of lists finds a hook_struct's hooks") {
                   hooks{^^members::member, ^^members::static_member, members::hidden_reflection});
 }
 
-consteval auto types_of(const std::vector<parameter>& ps) -> std::vector<std::meta::info> {
+consteval auto types_of(const std::vector<info>& ps) -> std::vector<std::meta::info> {
   std::vector<std::meta::info> out;
   out.reserve(ps.size());
   for (auto p : ps)
     out.push_back(type_of(std::meta::info(p)));
   return out;
 }
-consteval auto param_type(std::optional<parameter> p) -> std::meta::info {
+consteval auto param_type(std::optional<info> p) -> std::meta::info {
   return p ? type_of(std::meta::info(*p)) : std::meta::info{};
 }
-consteval auto param_name(std::optional<parameter> p) -> std::string_view {
+consteval auto param_name(std::optional<info> p) -> std::string_view {
   return p ? identifier_of(std::meta::info(*p)) : "";
 }
 

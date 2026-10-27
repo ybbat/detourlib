@@ -57,6 +57,5 @@ if(PROJECT_IS_TOP_LEVEL)
   set_tests_properties(headers PROPERTIES RESOURCE_LOCK build_tree)
 endif()
 
-dl_test(kind)
 dl_test(original)
 dl_test(reading)

@@ -4,7 +4,6 @@
 #include <cstdint>
 #include <meta>
 
-#include "dl/detail/kind.hpp"
 #include "dl/detail/original.hpp"
 
 namespace dl::inline v0 {
@@ -28,7 +27,9 @@ inline namespace annotations {
 // e.g. `struct blah_hooks : modify<^^blah> {...hooks...};` will let us know to search `blah` for the functions
 template <std::meta::info Scope>
 struct modify {
-  static_assert(detail::scope::test(Scope), detail::error_of<detail::scope>(Scope));
+  static_assert(std::meta::is_namespace(Scope) || (std::meta::is_type(Scope) && std::meta::is_class_type(Scope) &&
+                                                   std::meta::is_complete_type(Scope)),
+                "expected a namespace or a complete class type");
 };
 
 // to be used as a parameter so hook has access to original function
