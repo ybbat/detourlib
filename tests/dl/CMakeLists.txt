@@ -59,3 +59,4 @@ endif()
 
 dl_test(original)
 dl_test(reading)
+dl_test(lookup)

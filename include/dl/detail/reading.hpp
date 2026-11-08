@@ -67,7 +67,8 @@ consteval auto hooks_of(info hook_struct) -> std::vector<info> {
 // information about a hook from its declaration
 struct shape {
   consteval explicit shape(info hook)
-      : when(extract<annotations::when>(annotations_of_with_type(hook, ^^annotations::when)[0])), fn(hook) {
+      : when(extract<annotations::when>(annotations_of_with_type(hook, ^^annotations::when)[0])),
+        where(scope_of(std::meta::parent_of(hook))), fn(hook) {
     for (auto p : std::meta::parameters_of(hook)) {
       // this
       if (std::meta::is_explicit_object_parameter(p))
@@ -84,6 +85,7 @@ struct shape {
   }
 
   annotations::when when;
+  info where;
   info fn;
   std::optional<info> self = {};
   std::optional<info> result = {};
