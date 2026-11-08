@@ -21,12 +21,12 @@ namespace target {
 
 namespace hooks {
   struct widget : dl::modify<^^target::widget> {
-    [[= before]] void add(this target::widget& self, int a, bool b);
-    [[= before]] static void make(int a);
+    [[= before]] void add(this target::widget& /*self*/, int /*a*/, bool /*b*/) {}
+    [[= before]] static void make(int /*a*/) {}
   };
   namespace nested {
     struct free_fns : dl::modify<^^target> {
-      [[= before]] static void flush(int a);
+      [[= before]] static void flush(int /*a*/) {}
     };
   } // namespace nested
 } // namespace hooks

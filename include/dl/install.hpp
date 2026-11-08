@@ -7,6 +7,7 @@
 #include "dl/detail/lookup.hpp"
 #include "dl/detail/original.hpp"
 #include "dl/detail/reading.hpp"
+#include "dl/detail/thunk.hpp"
 
 namespace dl::inline v0 {
 
@@ -33,14 +34,16 @@ template <std::meta::info Namespace, backend Backend>
   static_assert(is_namespace(Namespace), "not a namespace");
   static_assert(!detail::hooks_of_ns(Namespace).empty(), "no hooks found");
 
+  template for (constexpr auto hook : detail::hooks_cached<Namespace>) {
+    static_assert(detail::target_cached<hook>.has_value(), "could not find function that fits hook");
+  }
+
   auto out = true;
-  template for (constexpr auto hook : std::define_static_array(detail::hooks_of_ns(Namespace))) {
-    constexpr auto target = detail::target_of(detail::shape(hook));
-    static_assert(target.has_value(), "could not find function that fits hook");
-    if constexpr (target.has_value()) {
-      void* trampoline = b.hook(detail::address_of<*target>(), nullptr);
-      out = out && trampoline != nullptr;
-    }
+  template for (constexpr auto target : std::define_static_array(detail::targets_in<Namespace>())) {
+    using thunk = detail::thunk<Namespace, target>;
+    auto* detour = reinterpret_cast<void*>(&thunk::template enter<>);
+    thunk::next = reinterpret_cast<decltype(thunk::next)>(b.hook(detail::address_of<target>(), detour));
+    out = out && thunk::next != nullptr;
   }
   return out;
 }
