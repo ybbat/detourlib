@@ -1,0 +1,48 @@
+#pragma once
+
+#include <concepts>
+#include <cstring>
+#include <meta>
+
+#include "dl/detail/lookup.hpp"
+#include "dl/detail/original.hpp"
+#include "dl/detail/reading.hpp"
+
+namespace dl::inline v0 {
+
+template <typename B>
+concept backend = requires(B& b, void* p) {
+  { b.hook(p, p) } -> std::same_as<void*>;
+};
+
+namespace detail {
+  using std::meta::info;
+
+  template <info Target>
+  auto address_of() -> void* {
+    auto fn = &[:Target:];
+    void* code = nullptr;
+    std::memcpy(&code, &fn, sizeof(code)); // NOLINT(bugprone-*)
+    return code;
+  }
+} // namespace detail
+
+// TODO: allow install a hook_struct directly? not sure if needed
+template <std::meta::info Namespace, backend Backend>
+[[nodiscard]] auto install(Backend& b) -> bool {
+  static_assert(is_namespace(Namespace), "not a namespace");
+  static_assert(!detail::hooks_of_ns(Namespace).empty(), "no hooks found");
+
+  auto out = true;
+  template for (constexpr auto hook : std::define_static_array(detail::hooks_of_ns(Namespace))) {
+    constexpr auto target = detail::target_of(detail::shape(hook));
+    static_assert(target.has_value(), "could not find function that fits hook");
+    if constexpr (target.has_value()) {
+      void* trampoline = b.hook(detail::address_of<*target>(), nullptr);
+      out = out && trampoline != nullptr;
+    }
+  }
+  return out;
+}
+
+} // namespace dl::inline v0

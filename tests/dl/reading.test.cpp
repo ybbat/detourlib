@@ -146,8 +146,8 @@ public:
   static constexpr auto hidden_reflection = ^^hidden; // needed so we can check equality
 };
 
-TEST_CASE("hooks_of lists finds a hook_struct's hooks") {
-  CONSTEVAL_CHECK(hooks_of(^^members) ==
+TEST_CASE("hooks_of_hs lists finds a hook_struct's hooks") {
+  CONSTEVAL_CHECK(hooks_of_hs(^^members) ==
                   hooks{^^members::member, ^^members::static_member, members::hidden_reflection});
 }
 

@@ -9,6 +9,6 @@ Checks: >
 HeaderFilterRegex: ".*"
 
 CheckOptions:
-  # workaround(clang-p2996): its `template for` names a variable __N
+  # workaround(clang-p2996): its `template for` names a variable __N and __range
   # remove when: no reported issue, check again on updates or when reflection upstreamed
-  bugprone-reserved-identifier.AllowedIdentifiers: "__N"
+  bugprone-reserved-identifier.AllowedIdentifiers: "__N;__range"

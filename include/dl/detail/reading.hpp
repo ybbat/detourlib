@@ -55,13 +55,22 @@ consteval auto is_hook(info r) -> bool {
 }
 
 // the hooks declared directly in a hook struct
-consteval auto hooks_of(info hook_struct) -> std::vector<info> {
+consteval auto hooks_of_hs(info hook_struct) -> std::vector<info> {
   std::vector<info> out;
   for (auto m : std::meta::members_of(hook_struct, std::meta::access_context::unchecked()))
     // note: hooks with multiple when annotations are skipped without an error, couldn't think of a clean solution
     if (is_hook(m))
       out.push_back(m);
   return out;
+}
+
+// the hooks declared in a namespace
+consteval auto hooks_of_ns(info ns) -> std::vector<info> {
+  std::vector<info> hooks;
+  for (auto hs : hook_structs_of(ns)) {
+    hooks.append_range(hooks_of_hs(hs));
+  }
+  return hooks;
 }
 
 // information about a hook from its declaration
