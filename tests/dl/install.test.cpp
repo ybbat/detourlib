@@ -17,6 +17,12 @@ namespace target {
   int flush(int a) {
     return a + 4;
   }
+
+  // alias used to force both these functions to have the same address without relying on compiler doing ICF
+  extern "C" int twin_a(int a) {
+    return a * 12 + 53;
+  }
+  extern "C" [[gnu::alias("twin_a")]] int twin_b(int a);
 } // namespace target
 
 namespace hooks {
@@ -55,11 +61,47 @@ TEST_CASE("install hooks each target correctly") {
   CHECK(b.targets[2] == reinterpret_cast<void*>(&target::flush));
 }
 
+namespace backend_fail {
+  struct free_fns : dl::modify<^^target> {
+    [[= before]] static void flush(int /*a*/) {}
+  };
+} // namespace backend_fail
+
 TEST_CASE("install returns false when backend fails") {
   dummy_backend b;
   b.result = nullptr;
 
-  CHECK(!dl::install<^^hooks>(b));
+  CHECK(!dl::install<^^backend_fail>(b));
+  CHECK(b.targets.size() == 1);
+}
+
+namespace twice {
+  struct free_fns : dl::modify<^^target> {
+    [[= before]] static void flush(int /*a*/) {}
+  };
+} // namespace twice
+
+TEST_CASE("installing same hooks twice fails") {
+  dummy_backend b;
+
+  CHECK(dl::install<^^twice>(b));
+  auto size = b.targets.size();
+  CHECK(!dl::install<^^twice>(b));
+  CHECK(b.targets.size() == size);
+}
+
+namespace twins {
+  struct twins_hooks : dl::modify<^^target> {
+    [[= before]] static void twin_b(int /*a*/) {}
+    [[= before]] static void twin_a(int /*a*/) {}
+  };
+} // namespace twins
+
+TEST_CASE("doesn't attempt to install if multiple targets have same address (ICF case protection)") {
+  dummy_backend b;
+
+  CHECK(!dl::install<^^twins>(b));
+  CHECK(b.targets.empty());
 }
 
 } // namespace install

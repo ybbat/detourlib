@@ -62,3 +62,17 @@ dl_test(reading)
 dl_test(lookup)
 dl_test(install)
 dl_test(thunk)
+
+FetchContent_Declare(
+  safetyhook
+  URL https://github.com/cursey/safetyhook/archive/refs/tags/v0.8.0.tar.gz
+  URL_HASH SHA256=38b87c3f06b5c189fd92141760cb1f3499f71a7739ab482f1e9a445f42ac34b0
+  SYSTEM
+)
+set(SAFETYHOOK_FETCH_ZYDIS ON)
+set(CMAKE_POLICY_VERSION_MINIMUM 3.10)
+FetchContent_MakeAvailable(safetyhook)
+set_target_properties(safetyhook PROPERTIES CXX_CLANG_TIDY "")
+
+dl_test(safetyhook)
+target_link_libraries(dl.tests.safetyhook PRIVATE safetyhook::safetyhook)

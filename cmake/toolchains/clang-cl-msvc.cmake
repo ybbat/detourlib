@@ -7,6 +7,7 @@ set(dl_sysroot "$ENV{WINSYSROOT}")
 set(CMAKE_SYSTEM_NAME Windows)
 set(CMAKE_SYSTEM_PROCESSOR AMD64)
 set(CMAKE_CXX_COMPILER "${dl_fork}/bin/clang-cl")
+set(CMAKE_C_COMPILER "${dl_fork}/bin/clang-cl")
 set(CMAKE_LINKER "${dl_fork}/bin/lld-link")
 set(CMAKE_MSVC_RUNTIME_LIBRARY MultiThreadedDLL)
 string(
@@ -18,6 +19,7 @@ string(
   "/clang:-isystem${dl_fork}/windows-msvc/include/c++/v1"
   "-D_CRT_STDIO_ISO_WIDE_SPECIFIERS"
 )
+set(CMAKE_C_FLAGS_INIT "/winsysroot ${dl_sysroot}")
 set(CMAKE_EXE_LINKER_FLAGS_INIT "/winsysroot:${dl_sysroot}")
 set(CMAKE_CXX_STANDARD_LIBRARIES "${dl_fork}/windows-msvc/lib/libc++.lib msvcprt.lib")
 
