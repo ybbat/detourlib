@@ -15,23 +15,37 @@ static_assert(dl::hook_backend<dl::backend::safetyhook>); // check concept is sa
 std::string log;
 
 namespace target {
+  struct point {
+    int x, y;
+  };
+
   struct widget {
     int total = 0;
     [[gnu::noinline]] int add(int a) {
       log += "add ";
       return total += a;
     }
+
+    [[gnu::noinline]] point corner(int a) const {
+      log += "corner ";
+      return {total + a, a};
+    }
   };
   [[gnu::noinline]] int plus2(int a) {
     log += "plus2 ";
     return a + 2;
   }
+
 } // namespace target
 
 namespace hooks {
   struct widget : dl::modify<^^target::widget> {
     [[= before]] void add(this target::widget& self, int a) {
       log += "before " + std::to_string(self.total) + " + " + std::to_string(a) + " ";
+    }
+    [[= after]] target::point corner(this const target::widget& self, int /*a*/, [[= result]] target::point r) {
+      log += "after ";
+      return {r.x + self.total, r.y + 100};
     }
   };
   struct fns : dl::modify<^^target> {
@@ -70,6 +84,12 @@ TEST_CASE("safetyook backend hooks successfully") {
   log.clear();
   CHECK(target::plus2(5) == 10);
   CHECK(log == "plus2 after afterer ");
+
+  // tests that the member_entry MSVC fix works
+  log.clear();
+  auto p = w.corner(2);
+  CHECK(p.x == 14);
+  CHECK(p.y == 102);
 }
 
 } // namespace safetyhook_test

@@ -1,11 +1,13 @@
 #pragma once
 
 #include <algorithm>
+#include <bit>
 #include <cstddef>
 #include <meta>
 #include <type_traits>
 #include <vector>
 
+#include "dl/detail/compat.hpp"
 #include "dl/detail/lookup.hpp"
 #include "dl/detail/original.hpp"
 #include "dl/detail/reading.hpp"
@@ -59,6 +61,21 @@ consteval auto extra_is_last(const shape& hook) -> bool {
   return last == hook.result.value_or(info{}) || last == hook.original.value_or(info{});
 }
 
+// MSVC returns a class from a member function differently than from a free function, our detour is a free function so
+// need a workaround. member_entry is a member function wrapper that member targets are redirected through, which calls
+// the original, so the calls match
+template <typename Thunk, typename R, typename Self, typename... A>
+struct member_entry {
+  using pointer = R (member_entry::*)(A...);
+
+  auto enter(A... a) -> R { return Thunk::template enter<>(reinterpret_cast<Self>(*this), static_cast<A&&>(a)...); }
+
+  static auto call(void* next, Self self, A... a) -> R {
+    auto* object = reinterpret_cast<member_entry*>(const_cast<std::remove_cvref_t<Self>*>(&self));
+    return (object->*std::bit_cast<pointer>(next))(static_cast<A&&>(a)...);
+  }
+};
+
 template <info Namespace, info Target, typename Original = [:original_for(Target):]>
 struct thunk;
 
@@ -68,12 +85,24 @@ struct thunk<Namespace, Target, original<R, A...>> {
   static_assert(std::ranges::count_if(layers, [](info hook) { return shape(hook).when == annotations::replace; }) <= 1,
                 "can only have one replace hook per target");
 
-  static inline R (*next)(A...) = nullptr;
+  static inline void* next = nullptr;
+
+  static constexpr bool member_call = msvc_abi && has_implicit_self(Target);
+
+  static auto detour() -> void* {
+    if constexpr (member_call)
+      return std::bit_cast<void*>(&member_entry<thunk, R, A...>::enter);
+    else
+      return reinterpret_cast<void*>(&enter<>);
+  }
 
   template <std::size_t I = 0>
   static auto enter(A... a) -> R {
     if constexpr (I == layers.size()) {
-      return next(static_cast<A&&>(a)...);
+      if constexpr (member_call)
+        return member_entry<thunk, R, A...>::call(next, static_cast<A&&>(a)...);
+      else
+        return reinterpret_cast<R (*)(A...)>(next)(static_cast<A&&>(a)...);
     } else {
       constexpr info hook = layers[I];
       constexpr auto when = shape(hook).when;

@@ -28,4 +28,10 @@ consteval auto annotations_of_with_type(std::meta::info item, std::meta::info ty
 }
 #endif
 
+#ifdef _MSC_VER
+inline constexpr bool msvc_abi = true;
+#else
+inline constexpr bool msvc_abi = false;
+#endif
+
 } // namespace dl::inline v0::detail

@@ -59,8 +59,7 @@ template <std::meta::info Namespace, hook_backend Backend>
   i = 0;
   template for (constexpr auto target : targets) {
     using thunk = detail::thunk<Namespace, target>;
-    thunk::next = reinterpret_cast<decltype(thunk::next)>(
-        b.hook(addresses[i++], reinterpret_cast<void*>(&thunk::template enter<>)));
+    thunk::next = b.hook(addresses[i++], thunk::detour());
     if (thunk::next == nullptr)
       return false;
   }
