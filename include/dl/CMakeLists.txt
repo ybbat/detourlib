@@ -10,6 +10,7 @@ target_sources(
         detail/compat.hpp
         detail/original.hpp
         detail/reading.hpp
+        detail/resolve.hpp
         detail/lookup.hpp
         detail/thunk.hpp
 )

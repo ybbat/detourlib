@@ -62,6 +62,8 @@ dl_test(reading)
 dl_test(lookup)
 dl_test(install)
 dl_test(thunk)
+dl_test(resolve)
+set_target_properties(dl.tests.resolve PROPERTIES ENABLE_EXPORTS ON)
 
 FetchContent_Declare(
   safetyhook
