@@ -1,3 +1,72 @@
+## detourlib
+
+Little library that aims to provide a simpler interface on top of a hooking library (the backend, safetyhook for example).
+
+You write a function named after the function it is hooking (the target), specifying what namespace or class that target can be found in, and say if your hook should run before, after, or instead of the target. Then at compile time detourlib uses reflection to match each hook to the exact target, checks that it fits, and builds up the code that runs your hooks around the original. 
+
+The backend still does the actual patching; overwriting the target with a jump to our generated code, keeping a copy of the overwritten instructions, etc.
+
+This is mostly just an example and learning exercise around C++26 reflection, showing how they can be used and how they work.
+
+## Example
+
+```c++
+#include <dl/backend/safetyhook.hpp>
+#include <dl/dl.hpp>
+
+#include <cstdio>
+
+// This is standing in for whatever target you are hooking
+namespace app {
+  struct widget {
+    int total = 0;
+    int add(int a) { return total += a; }
+  }
+}
+
+namespace hooks {
+  using namespace dl::annotations;
+
+  struct widget : dl::modify<^^app::widget> { // this struct defines hooks for members of app::widget 
+    [[= before]] void add(this app::widget& self, int a) { std::printf("adding %d to %d\n", a, self.total); }
+    [[= after]] void add(this app::widget&, int, [[=result]] int& total) { total *= 2; }
+  };
+}
+
+int main() {
+  static dl::backend::safetyhook backend;
+  if (!dl::install<^^hooks>(backend))
+    return 1;
+
+  app::widget w;
+  std::printf("%d\n", w.add(5)); // outputs "adding 5 to 0", returns 10
+}
+```
+
+## Current/Planned features
+
+### Currently working
+
+- `before` annotation for hooks that run before the target function
+- `after` annotation for hooks that run after the target function, with an optional `[[=result]]` argument to give access to the return value of the original function, and can change it if taken by reference
+- `replace` annotation for hooks that completely replace the target function, with an optional `dl::original_fn<^^target>` argument that allows you to call the original function from inside your hook
+- targets can be members, static members, or free function in a namespace
+- overloads are told apart using the hook's parameters
+- hooks are checked against its target at compile time and will error if a hook fits no function or fits multiple functions and there isn't enough information to determine which is correct
+- install wont install hooks that have already been installed, and will not install onto a target if another target shares that address (this can happen when compilers do ICF)
+- several hooks on one target is supposed, they are composed into one detour at compile time with no runtime cost
+- safetyhook backend included, currently any type can be used as a backend as long as it has `hook(void* target, void* detour) -> void*` and `enable() -> bool` functions
+- virtual targets with `[[=dl::symbol{"Module.dll", "mangled name"}]]`
+
+### Planned (in no particular order)
+- `auto original` for replace instead of having to write the full `dl::original_fn<^^target> original`
+- priority levels to define the order hooks are run if there are multiple defined for one target
+- readable compile time errors
+- uninstalling or toggling hooks
+- guards to catch exceptions thrown by hooks so a bug in a hook cannot crash the application
+- extend resolver
+- more types of hooks
+
 ## Supported toolchains
 
 Requires reflection (P2996, P3394, P3096, P1306, P3491); only GCC 16 + libstdc++ and Bloomberg's clang-p2996 fork + its libc++ so far.
