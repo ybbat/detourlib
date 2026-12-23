@@ -14,6 +14,7 @@ namespace dl::inline v0 {
 template <typename B>
 concept backend = requires(B& b, void* p) {
   { b.hook(p, p) } -> std::same_as<void*>;
+  { b.enable() } -> std::same_as<bool>;
 };
 
 namespace detail {
@@ -37,15 +38,14 @@ template <std::meta::info Namespace, backend Backend>
   template for (constexpr auto hook : detail::hooks_cached<Namespace>) {
     static_assert(detail::target_cached<hook>.has_value(), "could not find function that fits hook");
   }
-
-  auto out = true;
   template for (constexpr auto target : std::define_static_array(detail::targets_in<Namespace>())) {
     using thunk = detail::thunk<Namespace, target>;
-    auto* detour = reinterpret_cast<void*>(&thunk::template enter<>);
-    thunk::next = reinterpret_cast<decltype(thunk::next)>(b.hook(detail::address_of<target>(), detour));
-    out = out && thunk::next != nullptr;
+    thunk::next = reinterpret_cast<decltype(thunk::next)>(
+        b.hook(detail::address_of<target>(), reinterpret_cast<void*>(&thunk::template enter<>)));
+    if (thunk::next == nullptr)
+      return false;
   }
-  return out;
+  return b.enable();
 }
 
 } // namespace dl::inline v0

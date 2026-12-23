@@ -73,6 +73,7 @@ struct dummy_backend {
   auto detour(std::size_t i) -> F* {
     return reinterpret_cast<F*>(detours[i]);
   }
+  auto enable() -> bool { return true; }
 };
 
 namespace befores {

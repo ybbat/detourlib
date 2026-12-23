@@ -38,6 +38,7 @@ struct dummy_backend {
     targets.push_back(target);
     return result;
   }
+  auto enable() -> bool { return true; }
 };
 
 TEST_CASE("install hooks each target correctly") {
