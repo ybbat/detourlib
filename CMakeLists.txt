@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 4.4)
 
-project(detourlib VERSION 0.0.1 DESCRIPTION "Function hooking driven by C++26 reflection" LANGUAGES CXX)
+project(detourlib VERSION 0.0.2 DESCRIPTION "Function hooking driven by C++26 reflection" LANGUAGES CXX)
 
 option(DL_BUILD_TESTS "Build the tests" ${PROJECT_IS_TOP_LEVEL})
 option(DL_BUILD_EXAMPLES "Build the examples" ${PROJECT_IS_TOP_LEVEL})
