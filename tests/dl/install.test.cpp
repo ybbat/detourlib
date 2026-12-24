@@ -70,6 +70,52 @@ TEST_CASE("install can take a single hook struct") {
   CHECK(b.targets[0] == reinterpret_cast<void*>(&target::widget::make));
 }
 
+namespace pathmatch {
+  struct widget {
+    [[= before]] void add(this auto& /*self*/, int /*a*/, bool /*b*/) {}
+    [[= before]] static void make(int /*a*/) {}
+  };
+  [[= before]] void flush(int /*a*/) {}
+  struct helper {};
+} // namespace pathmatch
+
+TEST_CASE("install matches hooks to targets by path") {
+  dummy_backend b;
+
+  CHECK(dl::install<^^pathmatch, ^^target>(b));
+  CHECK(b.targets.size() == 3);
+}
+
+namespace onlystruct {
+  struct widget {
+    [[= before]] void add(this auto& /*self*/, int /*a*/, bool /*b*/) {}
+  };
+  struct widget_class {
+    [[= before]] void add(this auto& /*self*/, int /*a*/, bool /*b*/) {}
+  };
+} // namespace onlystruct
+
+TEST_CASE("install matches single struct to target by name") {
+  dummy_backend b;
+
+  CHECK(dl::install<^^onlystruct::widget, ^^target>(b));
+  CHECK(b.targets.size() == 1);
+}
+
+TEST_CASE("install matches single struct to class provided to install") {
+  dummy_backend b;
+
+  CHECK(dl::install<^^onlystruct::widget_class, ^^target::widget>(b));
+  CHECK(b.targets.size() == 1);
+}
+
+TEST_CASE("install matches single struct to target by name") {
+  dummy_backend b;
+
+  CHECK(dl::install<^^onlystruct::widget, ^^target>(b));
+  CHECK(b.targets.size() == 1);
+}
+
 namespace overlap {
   struct widget : dl::modify<^^target::widget> {
     [[= before]] void add(this target::widget& /*self*/, int /*a*/, bool /*b*/) {}

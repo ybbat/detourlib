@@ -26,13 +26,20 @@ namespace app {
 
 using namespace dl::annotations;
 
-struct widget_hooks : dl::modify<^^app::widget> { // this struct defines hooks for members of app::widget 
-  [[= before]] void add(this auto& self, int a) { std::printf("adding %d to %d\n", a, self.total); }
-  [[= after]] void add(this auto&, int, [[=result]] int& total) { total *= 2; }
+struct widget_hooks { // this struct defines hooks for members of app::widget 
+  
+  [[= before]] void add(this auto& self, int a) {
+    std::printf("adding %d to %d\n", a, self.total);
+  }
+  
+  [[= after]] void add(this auto&, int, [[=result]] int& total) {
+    total *= 2;
+  }
+  
 };
 
 int main() {
-  if (!dl::install<^^widget_hooks, dl::backend::safetyhook>())
+  if (!dl::install<^^widget_hooks, ^^app::widget, dl::backend::safetyhook>())
     return 1;
 
   app::widget w;
@@ -47,7 +54,7 @@ int main() {
 - `before` annotation for hooks that run before the target function
 - `after` annotation for hooks that run after the target function, with an optional `[[=result]]` argument to give access to the return value of the original function, and can change it if taken by reference
 - `replace` annotation for hooks that completely replace the target function, with an optional `dl::original_fn<^^target>` argument that allows you to call the original function from inside your hook
-- use `install` to install either a namespace containing multiple `hook_structs`, or a singular `hook_struct`
+- use `install` to install your hooks using your chosen backend
 - targets can be members, static members, or free function in a namespace
 - overloads are told apart using the hook's parameters
 - hooks are checked against its target at compile time and will error if a hook fits no function or fits multiple functions and there isn't enough information to determine which is correct

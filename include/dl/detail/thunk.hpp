@@ -4,6 +4,7 @@
 #include <bit>
 #include <cstddef>
 #include <meta>
+#include <optional>
 #include <type_traits>
 #include <vector>
 
@@ -16,8 +17,12 @@
 namespace dl::inline v0::detail {
 using std::meta::info;
 
-template <info Hook>
-inline constexpr auto target_cached = target_of(shape(Hook));
+template <info Source, info Hook>
+inline constexpr auto where_cached = where_of(Source, Hook);
+
+template <info Source, info Hook>
+inline constexpr auto target_cached =
+    where_cached<Source, Hook> ? target_of(shape(Hook, *where_cached<Source, Hook>)) : std::optional<info>{};
 
 template <info Source>
 inline constexpr auto hooks_cached = std::define_static_array(hooks_in(Source));
@@ -25,7 +30,7 @@ inline constexpr auto hooks_cached = std::define_static_array(hooks_in(Source));
 template <info Source>
 consteval auto hook_targets() -> std::vector<info> {
   std::vector<info> out;
-  template for (constexpr auto hook : hooks_cached<Source>) out.push_back(target_cached<hook>.value_or(info{}));
+  template for (constexpr auto hook : hooks_cached<Source>) out.push_back(target_cached<Source, hook>.value_or(info{}));
   return out;
 }
 

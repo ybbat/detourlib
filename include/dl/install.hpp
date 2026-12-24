@@ -14,7 +14,7 @@
 namespace dl::inline v0 {
 
 namespace detail {
-  template <std::meta::info HookStruct>
+  template <std::meta::info Hook>
   inline bool installed = false;
 } // namespace detail
 
@@ -35,19 +35,19 @@ concept hook_backend = requires(Backend& backend, void* target, void* detour) {
 // note: returning false destroys the RAII handles, so there are no partial installs
 template <std::meta::info Source, hook_backend Backend>
 [[nodiscard]] auto install(Backend&& b = Backend{}) -> bool {
-  static_assert(is_namespace(Source) || detail::is_hook_struct(Source), "not a namespace or a hook struct");
+  static_assert(is_namespace(Source) || detail::has_modify_base(Source) || detail::matches_by_path(Source),
+                "not a namespace or a hook struct");
   static_assert(!detail::hooks_in(Source).empty(), "no hooks found");
 
-  static constexpr auto hook_structs =
-      std::define_static_array(is_namespace(Source) ? detail::hook_structs_of(Source) : std::vector{Source});
-  template for (constexpr auto hook_struct : hook_structs) {
-    if (detail::installed<hook_struct>)
-      return false; // hook_struct has already been installed
+  template for (constexpr auto hook : detail::hooks_cached<Source>) {
+    if (detail::installed<hook>)
+      return false; // hook has already been installed
   }
 
   template for (constexpr auto hook : detail::hooks_cached<Source>) {
-    constexpr auto target = detail::target_cached<hook>;
-    static_assert(target.has_value(), "could not find function that fits hook");
+    static_assert(detail::where_cached<Source, hook>.has_value(), "could not find matching hook name");
+    constexpr auto target = detail::target_cached<Source, hook>;
+    static_assert(!detail::where_cached<Source, hook> || target.has_value(), "could not find function that fits hook");
     if constexpr (target.has_value()) {
       static_assert(!std::meta::is_virtual(*target) || detail::has_symbol(*target),
                     "virtual target requries symbol annotation");
@@ -93,8 +93,18 @@ template <std::meta::info Source, hook_backend Backend>
 
   [[maybe_unused]] static auto live = std::move(handles); // keep the hooks alive
 
-  template for (constexpr auto hook_struct : hook_structs) detail::installed<hook_struct> = true;
+  template for (constexpr auto hook : detail::hooks_cached<Source>) detail::installed<hook> = true;
   return true;
+}
+
+template <std::meta::info Hooks, std::meta::info Scope, hook_backend Backend>
+[[nodiscard]] auto install(Backend&& b = Backend{}) -> bool {
+  static_assert(is_namespace(Hooks) ? is_namespace(Scope)
+                                    : detail::is_complete_class(Hooks) &&
+                                          (std::meta::is_namespace(Scope) || detail::is_complete_class(Scope)),
+                "install<^^hooks, ^^scope> takes a namespace of hooks and a namespace, or a struct of hooks and a "
+                "namespace/class");
+  return install<^^detail::by_path<Hooks, Scope>>(std::forward<Backend>(b));
 }
 
 } // namespace dl::inline v0

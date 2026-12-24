@@ -47,13 +47,13 @@ TEST_CASE("modify_base takes a modify<...> base specifier") {
 }
 
 TEST_CASE("hook_struct takes a complete class with its own modify base") {
-  CONSTEVAL_CHECK(dl::detail::is_hook_struct(^^kinds::direct));
-  CONSTEVAL_CHECK(dl::detail::is_hook_struct(^^kinds::after_other_base));
-  CONSTEVAL_CHECK(!dl::detail::is_hook_struct(^^kinds::no_modify_base));
-  CONSTEVAL_CHECK(!dl::detail::is_hook_struct(^^kinds::declared_only));
-  CONSTEVAL_CHECK(!dl::detail::is_hook_struct(^^kinds::derived));
-  CONSTEVAL_CHECK(!dl::detail::is_hook_struct(^^kinds::generic));
-  CONSTEVAL_CHECK(!dl::detail::is_hook_struct(^^kinds::alias));
+  CONSTEVAL_CHECK(dl::detail::has_modify_base(^^kinds::direct));
+  CONSTEVAL_CHECK(dl::detail::has_modify_base(^^kinds::after_other_base));
+  CONSTEVAL_CHECK(!dl::detail::has_modify_base(^^kinds::no_modify_base));
+  CONSTEVAL_CHECK(!dl::detail::has_modify_base(^^kinds::declared_only));
+  CONSTEVAL_CHECK(!dl::detail::has_modify_base(^^kinds::derived));
+  CONSTEVAL_CHECK(!dl::detail::has_modify_base(^^kinds::generic));
+  CONSTEVAL_CHECK(!dl::detail::has_modify_base(^^kinds::alias));
 }
 
 constexpr auto later = after;
