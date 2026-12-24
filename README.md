@@ -32,8 +32,7 @@ struct widget_hooks : dl::modify<^^app::widget> { // this struct defines hooks f
 };
 
 int main() {
-  static dl::backend::safetyhook backend;
-  if (!dl::install<^^widget_hooks>(backend))
+  if (!dl::install<^^widget_hooks, dl::backend::safetyhook>())
     return 1;
 
   app::widget w;
@@ -53,8 +52,9 @@ int main() {
 - overloads are told apart using the hook's parameters
 - hooks are checked against its target at compile time and will error if a hook fits no function or fits multiple functions and there isn't enough information to determine which is correct
 - `install` wont install hooks that have already been installed, and will not install onto a target if another target shares that address (this can happen when compilers do ICF)
+- `install` is atomic, and will undo partial installs after a failure
 - several hooks on one target is supposed, they are composed into one detour at compile time with no runtime cost
-- safetyhook backend included, currently any type can be used as a backend as long as it has `hook(void* target, void* detour) -> void*` and `enable() -> bool` functions
+- safetyhook backend included, currently any type can be used as a backend as long as it has `hook(void* target, void* detour)` that retruns a RAII hook hadnle (`explicit operator bool`, `trampoline() -> void*`, `enable() -> bool`)
 - virtual targets with `[[=dl::symbol{"Module.dll", "mangled name"}]]`
 
 ### Planned (in no particular order)

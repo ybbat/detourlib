@@ -1,31 +1,24 @@
 #pragma once
 
 #include <utility>
-#include <vector>
 
 #include <safetyhook.hpp>
 
 namespace dl::inline v0::backend {
 
-class safetyhook {
-  std::vector<::safetyhook::InlineHook> inline_hooks;
+struct safetyhook {
+  class handle {
+    ::safetyhook::InlineHook inline_hook;
 
-public:
-  auto hook(void* target, void* detour) -> void* {
-    auto handle = ::safetyhook::create_inline(target, detour, ::safetyhook::InlineHook::Flags::StartDisabled);
-    if (!handle)
-      return nullptr;
-    auto trampoline = handle.trampoline().data(); // need to read before move
-    inline_hooks.push_back(std::move(handle));
-    return trampoline;
-  }
+  public:
+    explicit handle(::safetyhook::InlineHook h) : inline_hook(std::move(h)) {}
+    explicit operator bool() const { return static_cast<bool>(inline_hook); }
+    auto trampoline() -> void* { return inline_hook.trampoline().data(); }
+    auto enable() -> bool { return inline_hook.enable().has_value(); }
+  };
 
-  auto enable() -> bool {
-    for (auto& handle : inline_hooks) {
-      if (!handle.enable().has_value()) // TODO: disable previously enabled hooks?
-        return false;
-    }
-    return true;
+  auto hook(void* target, void* detour) -> handle {
+    return handle{::safetyhook::create_inline(target, detour, ::safetyhook::InlineHook::Flags::StartDisabled)};
   }
 };
 

@@ -1,8 +1,10 @@
 #pragma once
 
+#include <array>
 #include <concepts>
 #include <cstddef>
 #include <meta>
+#include <optional>
 #include <vector>
 
 #include "dl/detail/reading.hpp"
@@ -16,14 +18,23 @@ namespace detail {
   inline bool installed = false;
 } // namespace detail
 
-template <typename B>
-concept hook_backend = requires(B& b, void* p) {
-  { b.hook(p, p) } -> std::same_as<void*>;
-  { b.enable() } -> std::same_as<bool>;
+// RAII handle for a hook, letting us use backend specific code while our code owns the hook
+template <typename Handle>
+concept hook_handle = std::movable<Handle> && requires(Handle& handle) {
+  { static_cast<bool>(handle) };                  // false if hook creation failed
+  { handle.trampoline() } -> std::same_as<void*>; // address of stub that runs the original target
+  { handle.enable() } -> std::same_as<bool>;      // patch the target so calls go to the detour
 };
 
+// create a disabled hook, passing ownership to caller as a hook_handle
+template <typename Backend>
+concept hook_backend = requires(Backend& backend, void* target, void* detour) {
+  { backend.hook(target, detour) } -> hook_handle; // prepares the hook and returns ownership of it
+};
+
+// note: returning false destroys the RAII handles, so there are no partial installs
 template <std::meta::info Source, hook_backend Backend>
-[[nodiscard]] auto install(Backend& b) -> bool {
+[[nodiscard]] auto install(Backend&& b = Backend{}) -> bool {
   static_assert(is_namespace(Source) || detail::is_hook_struct(Source), "not a namespace or a hook struct");
   static_assert(!detail::hooks_in(Source).empty(), "no hooks found");
 
@@ -49,8 +60,6 @@ template <std::meta::info Source, hook_backend Backend>
   void* volatile addresses[count];
   std::size_t i = 0;
   template for (constexpr auto target : targets) {
-    if (detail::thunk<Source, target>::next != nullptr)
-      return false; // already installed
     void* address = detail::address_of<target>();
     if (address == nullptr)
       return false; // couldn't find target
@@ -64,16 +73,28 @@ template <std::meta::info Source, hook_backend Backend>
     }
   }
 
+  using handle = decltype(b.hook(nullptr, nullptr));
+  std::array<std::optional<handle>, count> handles;
+
   i = 0;
   template for (constexpr auto target : targets) {
     using thunk = detail::thunk<Source, target>;
-    thunk::next = b.hook(addresses[i++], thunk::detour());
-    if (thunk::next == nullptr)
-      return false;
+    auto& h = handles[i].emplace(b.hook(addresses[i], thunk::detour()));
+    i++;
+    if (!h)
+      return false; // creating hook failed
+    thunk::next = h.trampoline();
   }
 
+  for (auto& h : handles) {
+    if (!h || !h->enable())
+      return false; // enabling hook failed
+  }
+
+  [[maybe_unused]] static auto live = std::move(handles); // keep the hooks alive
+
   template for (constexpr auto hook_struct : hook_structs) detail::installed<hook_struct> = true;
-  return b.enable();
+  return true;
 }
 
 } // namespace dl::inline v0

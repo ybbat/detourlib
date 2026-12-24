@@ -5,6 +5,8 @@
 
 #include <dl/dl.hpp>
 
+#include "dummy_backend.hpp"
+
 namespace install {
 using namespace dl::annotations;
 
@@ -36,16 +38,6 @@ namespace hooks {
     };
   } // namespace nested
 } // namespace hooks
-
-struct dummy_backend {
-  std::vector<void*> targets;
-  void* result = this;
-  auto hook(void* target, void* /*detour*/) -> void* {
-    targets.push_back(target);
-    return result;
-  }
-  auto enable() -> bool { return true; }
-};
 
 TEST_CASE("install hooks each target correctly") {
   dummy_backend b;
@@ -106,7 +98,7 @@ namespace backend_fail {
 
 TEST_CASE("install returns false when backend fails") {
   dummy_backend b;
-  b.result = nullptr;
+  b.hook_result = false;
 
   CHECK(!dl::install<^^backend_fail>(b));
   CHECK(b.targets.size() == 1);
@@ -139,6 +131,27 @@ TEST_CASE("doesn't attempt to install if multiple targets have same address (ICF
 
   CHECK(!dl::install<^^twins>(b));
   CHECK(b.targets.empty());
+}
+
+namespace partial {
+  struct free_fns : dl::modify<^^target> {
+    [[= before]] static void flush(int /*a*/) {}
+  };
+  struct widget : dl::modify<^^target::widget> {
+    [[= before]] static void make(int /*a*/) {}
+  };
+} // namespace partial
+
+TEST_CASE("failed install removes already created hooks") {
+  dummy_backend b;
+  b.enable_result = false;
+  CHECK(!dl::install<^^partial>(b));
+  CHECK(b.targets.size() == 2);
+  CHECK(b.alive() == 0);
+
+  b.enable_result = true;
+  CHECK(dl::install<^^partial>(b));
+  CHECK(b.alive() == 2);
 }
 
 } // namespace install

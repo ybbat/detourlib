@@ -7,6 +7,8 @@
 
 #include <dl/dl.hpp>
 
+#include "dummy_backend.hpp"
+
 namespace thunk {
 using namespace dl::annotations;
 
@@ -62,19 +64,6 @@ namespace target {
     return m.v;
   }
 } // namespace target
-
-struct dummy_backend {
-  std::vector<void*> detours;
-  auto hook(void* target, void* detour) -> void* {
-    detours.push_back(detour);
-    return target;
-  }
-  template <typename F>
-  auto detour(std::size_t i) -> F* {
-    return reinterpret_cast<F*>(detours[i]);
-  }
-  auto enable() -> bool { return true; }
-};
 
 namespace befores {
   struct widget : dl::modify<^^target::widget> {
