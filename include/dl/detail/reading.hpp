@@ -56,11 +56,16 @@ consteval auto is_hook(info r) -> bool {
 
 // the hooks declared directly in a hook struct
 consteval auto hooks_of_hs(info hook_struct) -> std::vector<info> {
+  auto scope = scope_of(hook_struct);
   std::vector<info> out;
-  for (auto m : std::meta::members_of(hook_struct, std::meta::access_context::unchecked()))
+  for (auto m : std::meta::members_of(hook_struct, std::meta::access_context::unchecked())) {
+    // substitute `this auto& self` with `this containingscope& self`
+    if (std::meta::is_function_template(m) && std::meta::is_type(scope) && std::meta::can_substitute(m, {scope}))
+      m = std::meta::substitute(m, {scope});
     // note: hooks with multiple when annotations are skipped without an error, couldn't think of a clean solution
     if (is_hook(m))
       out.push_back(m);
+  }
   return out;
 }
 

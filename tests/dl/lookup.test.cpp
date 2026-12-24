@@ -1,3 +1,5 @@
+#include <meta>
+
 #include "snitch.hpp"
 
 #include <dl/detail/lookup.hpp>
@@ -30,6 +32,7 @@ namespace target {
     void pick(int);
     void pick(const int&);
     int data;
+    void get(int);
   };
   void flush(int);
 } // namespace target
@@ -47,6 +50,7 @@ struct hooks : dl::modify<^^target::widget> {
   [[= before]] void pick(this target::widget& self, const int&);
   [[= before]] void missing(this target::widget& self);
   [[= before]] void data(this target::widget& self);
+  [[= before]] void get(this auto& self, int);
 };
 
 struct free_hooks : dl::modify<^^target> {
@@ -61,6 +65,8 @@ TEST_CASE("target_of finds correct function for hook") {
   CONSTEVAL_CHECK(target_of(shape(^^hooks::make)) == ^^target::widget::make);
   CONSTEVAL_CHECK(target_of(shape(^^hooks::cref)) == ^^target::widget::cref);
   CONSTEVAL_CHECK(target_of(shape(^^free_hooks::flush)) == ^^target::flush);
+  CONSTEVAL_CHECK(target_of(shape(substitute(^^hooks::get, {
+                                                               ^^target::widget}))) == ^^target::widget::get);
 }
 
 TEST_CASE("target_of returns nothing if none or multiple functions fit the hook") {

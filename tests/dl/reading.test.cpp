@@ -135,6 +135,7 @@ TEST_CASE("scope_of reads modify's argument") {
 struct members : dl::modify<^^target::widget> {
   [[= dl::after]] void member(this const target::widget&) {}
   [[= before]] static void static_member(int) {}
+  [[= before]] void templated(this auto&) {}
   struct nested : dl::modify<^^target::widget> {
     [[= after]] static void in_nested(int) {}
   };
@@ -147,8 +148,10 @@ public:
 };
 
 TEST_CASE("hooks_of_hs lists finds a hook_struct's hooks") {
+  constexpr auto expected_templated = substitute(^^members::templated, {
+                                                                           ^^target::widget});
   CONSTEVAL_CHECK(hooks_of_hs(^^members) ==
-                  hooks{^^members::member, ^^members::static_member, members::hidden_reflection});
+                  hooks{^^members::member, ^^members::static_member, expected_templated, members::hidden_reflection});
 }
 
 consteval auto types_of(const std::vector<info>& ps) -> std::vector<std::meta::info> {

@@ -27,8 +27,8 @@ namespace app {
 using namespace dl::annotations;
 
 struct widget_hooks : dl::modify<^^app::widget> { // this struct defines hooks for members of app::widget 
-  [[= before]] void add(this app::widget& self, int a) { std::printf("adding %d to %d\n", a, self.total); }
-  [[= after]] void add(this app::widget&, int, [[=result]] int& total) { total *= 2; }
+  [[= before]] void add(this auto& self, int a) { std::printf("adding %d to %d\n", a, self.total); }
+  [[= after]] void add(this auto&, int, [[=result]] int& total) { total *= 2; }
 };
 
 int main() {

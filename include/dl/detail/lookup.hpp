@@ -48,7 +48,8 @@ consteval auto fits(const shape& hook, info target) -> bool {
 
 consteval auto target_of(const shape& hook) -> std::optional<info> {
   std::optional<info> found;
-  for (auto m : same_named(hook.where, identifier_of(hook.fn))) {
+  auto fn = std::meta::has_template_arguments(hook.fn) ? template_of(hook.fn) : hook.fn;
+  for (auto m : same_named(hook.where, identifier_of(fn))) {
     if (!fits(hook, m))
       continue;
 
