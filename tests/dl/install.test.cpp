@@ -1,4 +1,6 @@
 #include <cstring>
+#include <string>
+#include <string_view>
 #include <vector>
 
 #include "snitch.hpp"
@@ -191,6 +193,27 @@ TEST_CASE("failed install removes already created hooks") {
   b.enable_result = true;
   CHECK(dl::install<^^partial>(b));
   CHECK(b.alive() == 2);
+}
+
+namespace logging {
+  struct free_fns : dl::modify<^^target> {
+    [[= before]] static void flush(int /*a*/) {}
+  };
+} // namespace logging
+
+std::vector<std::string> messages;
+void log_fn(std::string_view message) {
+  messages.emplace_back(message);
+}
+
+TEST_CASE("install reports failure reason") {
+  dummy_backend b;
+  b.hook_result = false;
+  messages.clear();
+
+  CHECK(!dl::install<^^logging>(b, log_fn));
+  REQUIRE(messages.size() == 1);
+  CHECK(messages[0] == "backend could not create hook for install::target::flush");
 }
 
 } // namespace install

@@ -5,10 +5,13 @@
 #include <cstddef>
 #include <meta>
 #include <optional>
+#include <string>
+#include <string_view>
 #include <type_traits>
 #include <vector>
 
 #include "dl/detail/compat.hpp"
+#include "dl/detail/log.hpp"
 #include "dl/detail/lookup.hpp"
 #include "dl/detail/original.hpp"
 #include "dl/detail/reading.hpp"
@@ -36,6 +39,24 @@ consteval auto hook_targets() -> std::vector<info> {
 
 template <info Source>
 inline constexpr auto hook_targets_cached = std::define_static_array(hook_targets<Source>());
+
+// workaround for stringifying target names because can't guarantee parent exists so parent_of will crash
+template <info Source>
+consteval auto target_name_of(info target) -> std::string {
+  for (std::size_t i = 0; i < hooks_cached<Source>.size(); i++) {
+    auto where = where_of(Source, hooks_cached<Source>[i]);
+    if (hook_targets_cached<Source>[i] == target && where) {
+      auto name = qualified_name_of(*where);
+      name += "::";
+      name += simple_name_of(target);
+      return name;
+    }
+  }
+  return simple_name_of(target);
+}
+
+template <info Source, info Target>
+inline constexpr std::string_view target_name = std::define_static_string(target_name_of<Source>(Target));
 
 template <info Source>
 consteval auto targets_in() -> std::vector<info> {
