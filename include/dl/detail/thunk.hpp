@@ -19,38 +19,37 @@ using std::meta::info;
 template <info Hook>
 inline constexpr auto target_cached = target_of(shape(Hook));
 
-template <info Namespace>
-inline constexpr auto hooks_cached = std::define_static_array(hooks_of_ns(Namespace));
+template <info Source>
+inline constexpr auto hooks_cached = std::define_static_array(hooks_in(Source));
 
-template <info Namespace>
+template <info Source>
 consteval auto hook_targets() -> std::vector<info> {
   std::vector<info> out;
-  template for (constexpr auto hook : hooks_cached<Namespace>) out.push_back(target_cached<hook>.value_or(info{}));
+  template for (constexpr auto hook : hooks_cached<Source>) out.push_back(target_cached<hook>.value_or(info{}));
   return out;
 }
 
-template <info Namespace>
-inline constexpr auto hook_targets_cached = std::define_static_array(hook_targets<Namespace>());
+template <info Source>
+inline constexpr auto hook_targets_cached = std::define_static_array(hook_targets<Source>());
 
-template <info Namespace>
+template <info Source>
 consteval auto targets_in() -> std::vector<info> {
   std::vector<info> out;
-  for (auto target : hook_targets_cached<Namespace>) {
+  for (auto target : hook_targets_cached<Source>) {
     if (target != info{} && std::ranges::find(out, target) == out.end())
       out.push_back(target);
   }
   return out;
 }
 
-template <info Namespace>
+template <info Source>
 consteval auto layers_on(info target) -> std::vector<info> {
   // replace hooks must be innermost layers so append them at end
   std::vector<info> out;
   std::vector<info> replaces;
-  for (std::size_t i = 0; i < hooks_cached<Namespace>.size(); i++) {
-    if (hook_targets_cached<Namespace>[i] == target)
-      (shape(hooks_cached<Namespace>[i]).when == annotations::replace ? replaces : out)
-          .push_back(hooks_cached<Namespace>[i]);
+  for (std::size_t i = 0; i < hooks_cached<Source>.size(); i++) {
+    if (hook_targets_cached<Source>[i] == target)
+      (shape(hooks_cached<Source>[i]).when == annotations::replace ? replaces : out).push_back(hooks_cached<Source>[i]);
   }
   out.append_range(replaces);
   return out;
@@ -76,12 +75,12 @@ struct member_entry {
   }
 };
 
-template <info Namespace, info Target, typename Original = [:original_for(Target):]>
+template <info Source, info Target, typename Original = [:original_for(Target):]>
 struct thunk;
 
-template <info Namespace, info Target, typename R, typename... A>
-struct thunk<Namespace, Target, original<R, A...>> {
-  static constexpr auto layers = std::define_static_array(layers_on<Namespace>(Target));
+template <info Source, info Target, typename R, typename... A>
+struct thunk<Source, Target, original<R, A...>> {
+  static constexpr auto layers = std::define_static_array(layers_on<Source>(Target));
   static_assert(std::ranges::count_if(layers, [](info hook) { return shape(hook).when == annotations::replace; }) <= 1,
                 "can only have one replace hook per target");
 

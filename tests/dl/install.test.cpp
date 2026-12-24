@@ -61,6 +61,43 @@ TEST_CASE("install hooks each target correctly") {
   CHECK(b.targets[2] == reinterpret_cast<void*>(&target::flush));
 }
 
+namespace install_struct {
+  struct widget : dl::modify<^^target::widget> {
+    [[= before]] static void make(int /*a*/) {}
+  };
+  struct shouldntgetinstalled : dl::modify<^^target> {
+    [[= before]] static void flush(int /*a*/) {}
+  };
+} // namespace install_struct
+
+TEST_CASE("install can take a single hook struct") {
+  dummy_backend b;
+
+  CHECK(dl::install<^^install_struct::widget>(b));
+  REQUIRE(b.targets.size() == 1);
+  CHECK(b.targets[0] == reinterpret_cast<void*>(&target::widget::make));
+}
+
+namespace overlap {
+  struct widget : dl::modify<^^target::widget> {
+    [[= before]] void add(this target::widget& /*self*/, int /*a*/, bool /*b*/) {}
+    [[= before]] static void make(int /*a*/) {}
+  };
+  namespace nested {
+    struct free_fns : dl::modify<^^target> {
+      [[= before]] static void flush(int /*a*/) {}
+    };
+  } // namespace nested
+} // namespace overlap
+
+TEST_CASE("install fails if hook struct already installed") {
+  dummy_backend b;
+
+  CHECK(dl::install<^^overlap::widget>(b));
+  CHECK(!dl::install<^^overlap>(b));
+  CHECK(b.targets.size() == 2); // first install passed and installed 2 hooks, second one fails and installs nothing
+}
+
 namespace backend_fail {
   struct free_fns : dl::modify<^^target> {
     [[= before]] static void flush(int /*a*/) {}

@@ -73,6 +73,11 @@ consteval auto hooks_of_ns(info ns) -> std::vector<info> {
   return hooks;
 }
 
+// the hooks declared in a namespace or in a single hook struct
+consteval auto hooks_in(info hooks) -> std::vector<info> {
+  return std::meta::is_namespace(hooks) ? hooks_of_ns(hooks) : hooks_of_hs(hooks);
+}
+
 // information about a hook from its declaration
 struct shape {
   consteval explicit shape(info hook)

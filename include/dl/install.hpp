@@ -3,6 +3,7 @@
 #include <concepts>
 #include <cstddef>
 #include <meta>
+#include <vector>
 
 #include "dl/detail/reading.hpp"
 #include "dl/detail/resolve.hpp"
@@ -10,18 +11,30 @@
 
 namespace dl::inline v0 {
 
+namespace detail {
+  template <std::meta::info HookStruct>
+  inline bool installed = false;
+} // namespace detail
+
 template <typename B>
 concept hook_backend = requires(B& b, void* p) {
   { b.hook(p, p) } -> std::same_as<void*>;
   { b.enable() } -> std::same_as<bool>;
 };
 
-// TODO: allow install a hook_struct directly? not sure if needed
-template <std::meta::info Namespace, hook_backend Backend>
+template <std::meta::info Source, hook_backend Backend>
 [[nodiscard]] auto install(Backend& b) -> bool {
-  static_assert(is_namespace(Namespace), "not a namespace");
-  static_assert(!detail::hooks_of_ns(Namespace).empty(), "no hooks found");
-  template for (constexpr auto hook : detail::hooks_cached<Namespace>) {
+  static_assert(is_namespace(Source) || detail::is_hook_struct(Source), "not a namespace or a hook struct");
+  static_assert(!detail::hooks_in(Source).empty(), "no hooks found");
+
+  static constexpr auto hook_structs =
+      std::define_static_array(is_namespace(Source) ? detail::hook_structs_of(Source) : std::vector{Source});
+  template for (constexpr auto hook_struct : hook_structs) {
+    if (detail::installed<hook_struct>)
+      return false; // hook_struct has already been installed
+  }
+
+  template for (constexpr auto hook : detail::hooks_cached<Source>) {
     constexpr auto target = detail::target_cached<hook>;
     static_assert(target.has_value(), "could not find function that fits hook");
     if constexpr (target.has_value()) {
@@ -30,13 +43,13 @@ template <std::meta::info Namespace, hook_backend Backend>
     }
   }
 
-  static constexpr auto targets = std::define_static_array(detail::targets_in<Namespace>());
+  static constexpr auto targets = std::define_static_array(detail::targets_in<Source>());
   constexpr auto count = targets.size();
 
   void* volatile addresses[count];
   std::size_t i = 0;
   template for (constexpr auto target : targets) {
-    if (detail::thunk<Namespace, target>::next != nullptr)
+    if (detail::thunk<Source, target>::next != nullptr)
       return false; // already installed
     void* address = detail::address_of<target>();
     if (address == nullptr)
@@ -53,11 +66,13 @@ template <std::meta::info Namespace, hook_backend Backend>
 
   i = 0;
   template for (constexpr auto target : targets) {
-    using thunk = detail::thunk<Namespace, target>;
+    using thunk = detail::thunk<Source, target>;
     thunk::next = b.hook(addresses[i++], thunk::detour());
     if (thunk::next == nullptr)
       return false;
   }
+
+  template for (constexpr auto hook_struct : hook_structs) detail::installed<hook_struct> = true;
   return b.enable();
 }
 

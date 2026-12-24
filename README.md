@@ -24,18 +24,16 @@ namespace app {
   }
 }
 
-namespace hooks {
-  using namespace dl::annotations;
+using namespace dl::annotations;
 
-  struct widget : dl::modify<^^app::widget> { // this struct defines hooks for members of app::widget 
-    [[= before]] void add(this app::widget& self, int a) { std::printf("adding %d to %d\n", a, self.total); }
-    [[= after]] void add(this app::widget&, int, [[=result]] int& total) { total *= 2; }
-  };
-}
+struct widget_hooks : dl::modify<^^app::widget> { // this struct defines hooks for members of app::widget 
+  [[= before]] void add(this app::widget& self, int a) { std::printf("adding %d to %d\n", a, self.total); }
+  [[= after]] void add(this app::widget&, int, [[=result]] int& total) { total *= 2; }
+};
 
 int main() {
   static dl::backend::safetyhook backend;
-  if (!dl::install<^^hooks>(backend))
+  if (!dl::install<^^widget_hooks>(backend))
     return 1;
 
   app::widget w;
@@ -50,10 +48,11 @@ int main() {
 - `before` annotation for hooks that run before the target function
 - `after` annotation for hooks that run after the target function, with an optional `[[=result]]` argument to give access to the return value of the original function, and can change it if taken by reference
 - `replace` annotation for hooks that completely replace the target function, with an optional `dl::original_fn<^^target>` argument that allows you to call the original function from inside your hook
+- use `install` to install either a namespace containing multiple `hook_structs`, or a singular `hook_struct`
 - targets can be members, static members, or free function in a namespace
 - overloads are told apart using the hook's parameters
 - hooks are checked against its target at compile time and will error if a hook fits no function or fits multiple functions and there isn't enough information to determine which is correct
-- install wont install hooks that have already been installed, and will not install onto a target if another target shares that address (this can happen when compilers do ICF)
+- `install` wont install hooks that have already been installed, and will not install onto a target if another target shares that address (this can happen when compilers do ICF)
 - several hooks on one target is supposed, they are composed into one detour at compile time with no runtime cost
 - safetyhook backend included, currently any type can be used as a backend as long as it has `hook(void* target, void* detour) -> void*` and `enable() -> bool` functions
 - virtual targets with `[[=dl::symbol{"Module.dll", "mangled name"}]]`
@@ -100,5 +99,5 @@ No module provided at this point, support just isn't there yet and it would add 
 | --- | --- |
 | MSVC | No reflection support yet |
 | upstream Clang and compilers built on it (Apple Clang, Intel icx, ...) | No reflection support yet |
-| EDG and compilers built on it (nvc++, ...) | EDG has experimental reflection support on Compiler Exporer, but no `template for` which we will require |
+| EDG and compilers built on it (nvc++, ...) | EDG has experimental reflection support on Compiler Exporer, but no `template for` which we require |
 | GCC + libc++, clang-p2996 + libstdc++ | each `<meta>` uses its own compiler's built-ins |
