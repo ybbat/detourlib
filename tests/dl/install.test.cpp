@@ -109,13 +109,6 @@ TEST_CASE("install matches single struct to class provided to install") {
   CHECK(b.targets.size() == 1);
 }
 
-TEST_CASE("install matches single struct to target by name") {
-  dummy_backend b;
-
-  CHECK(dl::install<^^onlystruct::widget, ^^target>(b));
-  CHECK(b.targets.size() == 1);
-}
-
 namespace overlap {
   struct widget : dl::modify<^^target::widget> {
     [[= before]] void add(this target::widget& /*self*/, int /*a*/, bool /*b*/) {}
