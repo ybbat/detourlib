@@ -63,4 +63,7 @@ consteval auto qualified_name_of(info r) -> std::string {
 template <info R>
 inline constexpr std::string_view name_of = std::define_static_string(qualified_name_of(R));
 
+template <info Source>
+inline log_fn log_of = nullptr;
+
 } // namespace dl::inline v0::detail

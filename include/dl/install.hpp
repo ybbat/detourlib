@@ -99,6 +99,8 @@ template <std::meta::info Source, hook_backend Backend>
     thunk::next = h.trampoline();
   }
 
+  detail::log_of<Source> = log;
+
   i = 0;
   for (auto& h : handles) {
     if (!h || !h->enable()) {

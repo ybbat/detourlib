@@ -63,13 +63,14 @@ int main() {
 - several hooks on one target is supposed, they are composed into one detour at compile time with no runtime cost
 - safetyhook backend included, currently any type can be used as a backend as long as it has `hook(void* target, void* detour)` that retruns a RAII hook hadnle (`explicit operator bool`, `trampoline() -> void*`, `enable() -> bool`)
 - virtual targets with `[[=dl::symbol{"Module.dll", "mangled name"}]]`
+- guards to catch exceptions thrown by hooks (before/after only) so a bug in a hook cannot crash the application (0 runtime cost on hot path, disabled completely on `noexcept` hooks)
+- optional log callback to give reason why an install failed, and to report exceptions caught inside a guard
 
 ### Planned (in no particular order)
 - `auto original` for replace instead of having to write the full `dl::original_fn<^^target> original`
 - priority levels to define the order hooks are run if there are multiple defined for one target
 - readable compile time errors
 - uninstalling or toggling hooks
-- guards to catch exceptions thrown by hooks so a bug in a hook cannot crash the application
 - extend resolver
 - more types of hooks
 

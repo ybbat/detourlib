@@ -1,5 +1,7 @@
 #include <cstddef>
+#include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -62,6 +64,10 @@ namespace target {
   }
   int take(move_only m) {
     return m.v;
+  }
+  int risky(int a) {
+    log += "risky ";
+    return a + 1;
   }
 } // namespace target
 
@@ -181,4 +187,30 @@ TEST_CASE("by-value arguments survive for whoever still needs them") {
   CHECK(log == "1");
   CHECK(b.detour<int(move_only)>(2)(move_only{9}) == 9);
 }
+
+namespace throwing {
+  struct fns : dl::modify<^^target> {
+    [[= before]] static void risky(int /*a*/) { throw std::runtime_error("before"); }
+    [[= after]] static int risky(int /*a*/, [[= result]] int /*r*/) { throw std::runtime_error("after"); }
+  };
+} // namespace throwing
+
+std::vector<std::string> messages;
+void log_fn(std::string_view message) {
+  messages.emplace_back(message);
+}
+
+TEST_CASE("a hook that throws is skipped and logged") {
+  dummy_backend b;
+  REQUIRE(dl::install<^^throwing>(b, log_fn));
+  log.clear();
+  messages.clear();
+
+  CHECK(b.detour<int(int)>(0)(2) == 3);
+  CHECK(log == "risky ");
+  REQUIRE(messages.size() == 2);
+  CHECK(messages[0] == "thunk::throwing::fns::risky threw: before");
+  CHECK(messages[1] == "thunk::throwing::fns::risky threw: after");
+}
+
 } // namespace thunk

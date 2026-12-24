@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <bit>
 #include <cstddef>
+#include <exception>
 #include <meta>
 #include <optional>
 #include <string>
@@ -133,7 +134,7 @@ struct thunk<Source, Target, original<R, A...>> {
       constexpr auto when = shape(hook).when;
       if constexpr (when == annotations::before) {
         std::nullptr_t none{};
-        call<hook, false>(none, a...);
+        call_guarded<hook, false>(none, a...);
         return enter<I + 1>(static_cast<A&&>(a)...);
       } else if constexpr (when == annotations::replace) {
         original<R, A...> inner{&enter<I + 1>};
@@ -141,14 +142,14 @@ struct thunk<Source, Target, original<R, A...>> {
       } else if constexpr (std::is_void_v<R>) {
         enter<I + 1>(a...);
         std::nullptr_t none{};
-        call<hook, true>(none, a...);
+        call_guarded<hook, true>(none, a...);
       } else {
         R result = enter<I + 1>(a...);
         if constexpr (std::is_void_v<decltype(call<hook, true>(result, a...))>) {
-          call<hook, true>(result, a...);
+          call_guarded<hook, true>(result, a...);
           return result;
         } else {
-          return call<hook, true>(result, a...);
+          return call_guarded<hook, true>(result, a...);
         }
       }
     }
@@ -166,6 +167,40 @@ private:
       return (&[:Hook:])(static_cast<std::conditional_t<Last, A&&, A&>>(a)..., extra);
     else
       return (&[:Hook:])(static_cast<std::conditional_t<Last, A&&, A&>>(a)...);
+  }
+
+#if __cpp_exceptions
+  // noinline and cold for this case, makes the hot path basically free
+  template <info Hook>
+  [[gnu::noinline, gnu::cold]] static void report_current_exception() noexcept {
+    try {
+      throw; // rethrows active exception
+    } catch (const std::exception& e) {
+      log(log_of<Source>, {name_of<Hook>, " threw: ", e.what()});
+    } catch (...) {
+      log(log_of<Source>, {name_of<Hook>, " threw an exception"});
+    }
+  }
+#endif
+
+  // prevent a thrown exception in hook from reaching the target's caller (could likely crash the process)
+  // noexcept hooks aren't wrapped
+  template <info Hook, bool Last, typename Extra>
+  [[gnu::always_inline]] static auto call_guarded(Extra& extra, A&... a) -> decltype(call<Hook, Last>(extra, a...)) {
+#if __cpp_exceptions
+    if constexpr (!std::meta::is_noexcept(Hook)) {
+      try {
+        return call<Hook, Last>(extra, a...);
+      } catch (...) {
+        report_current_exception<Hook>();
+      }
+      if constexpr (!std::is_void_v<decltype(call<Hook, Last>(extra, a...))>)
+        return static_cast<Extra&&>(extra);
+      else
+        return;
+    }
+#endif
+    return call<Hook, Last>(extra, a...);
   }
 };
 
