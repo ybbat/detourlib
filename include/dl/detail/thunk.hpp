@@ -25,11 +25,30 @@ template <info Source, info Hook>
 inline constexpr auto where_cached = where_of(Source, Hook);
 
 template <info Source, info Hook>
-inline constexpr auto target_cached =
-    where_cached<Source, Hook> ? target_of(shape(Hook, *where_cached<Source, Hook>)) : std::optional<info>{};
+inline constexpr auto target_cached = [] {
+  if constexpr (constexpr auto where = where_cached<Source, Hook>; where.has_value()) {
+    constexpr auto name = std::meta::has_template_arguments(Hook) ? template_of(Hook) : Hook;
+    return target_of(shape(Hook, *where), same_named_cached<*where, name>);
+  } else {
+    return std::nullopt;
+  }
+}();
+
+template <info HookStruct>
+inline constexpr auto struct_hooks_cached = std::define_static_array(hooks_of_hs(HookStruct));
 
 template <info Source>
-inline constexpr auto hooks_cached = std::define_static_array(hooks_in(Source));
+consteval auto hooks_of_source() -> std::vector<info> {
+  if (!std::meta::is_namespace(Source))
+    return hooks_in(Source);
+  std::vector<info> out;
+  template for (constexpr auto hook_struct : std::define_static_array(hook_structs_of(Source)))
+      out.append_range(struct_hooks_cached<hook_struct>);
+  return out;
+}
+
+template <info Source>
+inline constexpr auto hooks_cached = std::define_static_array(hooks_of_source<Source>());
 
 template <info Source>
 consteval auto hook_targets() -> std::vector<info> {
@@ -41,13 +60,22 @@ consteval auto hook_targets() -> std::vector<info> {
 template <info Source>
 inline constexpr auto hook_targets_cached = std::define_static_array(hook_targets<Source>());
 
+template <info Source>
+consteval auto hook_wheres() -> std::vector<info> {
+  std::vector<info> out;
+  template for (constexpr auto hook : hooks_cached<Source>) out.push_back(where_cached<Source, hook>.value_or(info{}));
+  return out;
+}
+
+template <info Source>
+inline constexpr auto hook_wheres_cached = std::define_static_array(hook_wheres<Source>());
+
 // workaround for stringifying target names because can't guarantee parent exists so parent_of will crash
 template <info Source>
 consteval auto target_name_of(info target) -> std::string {
   for (std::size_t i = 0; i < hooks_cached<Source>.size(); i++) {
-    auto where = where_of(Source, hooks_cached<Source>[i]);
-    if (hook_targets_cached<Source>[i] == target && where) {
-      auto name = qualified_name_of(*where);
+    if (hook_targets_cached<Source>[i] == target && hook_wheres_cached<Source>[i] != info{}) {
+      auto name = qualified_name_of(hook_wheres_cached<Source>[i]);
       name += "::";
       name += simple_name_of(target);
       return name;

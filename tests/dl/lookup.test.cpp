@@ -1,7 +1,9 @@
 #include <meta>
+#include <optional>
 
 #include "snitch.hpp"
 
+#include <dl/detail/compat.hpp>
 #include <dl/detail/lookup.hpp>
 
 #include "dl/detail/reading.hpp"
@@ -11,7 +13,6 @@ namespace lookup {
 using namespace dl::annotations;
 using dl::detail::same_named;
 using dl::detail::shape;
-using dl::detail::target_of;
 
 namespace target {
   struct arg {};
@@ -56,6 +57,11 @@ struct hooks : dl::modify<^^target::widget> {
 struct free_hooks : dl::modify<^^target> {
   [[= before]] static void flush(int);
 };
+
+consteval auto target_of(const shape& hook) -> std::optional<std::meta::info> {
+  auto fn = std::meta::has_template_arguments(hook.fn) ? template_of(hook.fn) : hook.fn;
+  return dl::detail::target_of(hook, same_named(hook.where, identifier_of(fn)));
+}
 
 TEST_CASE("target_of finds correct function for hook") {
   // Note we can't directly reference the correct overload so use same_named with an index, e.g.

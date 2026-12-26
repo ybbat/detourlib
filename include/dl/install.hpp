@@ -6,7 +6,6 @@
 #include <meta>
 #include <optional>
 #include <string_view>
-#include <vector>
 
 #include "dl/detail/log.hpp"
 #include "dl/detail/reading.hpp"
@@ -39,7 +38,7 @@ template <std::meta::info Source, hook_backend Backend>
 [[nodiscard]] auto install(Backend&& b = Backend{}, log_fn log = nullptr) -> bool {
   static_assert(is_namespace(Source) || detail::has_modify_base(Source) || detail::matches_by_path(Source),
                 "not a namespace or a hook struct");
-  static_assert(!detail::hooks_in(Source).empty(), "no hooks found");
+  static_assert(!detail::hooks_cached<Source>.empty(), "no hooks found");
 
   template for (constexpr auto hook : detail::hooks_cached<Source>) {
     if (detail::installed<hook>) {

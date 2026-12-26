@@ -4,7 +4,7 @@
 #include <meta>
 #include <optional>
 #include <ranges>
-#include <string_view>
+#include <span>
 #include <vector>
 
 #include "dl/detail/original.hpp"
@@ -20,14 +20,6 @@ consteval auto accepts(info hook_type, info target_type) -> bool {
 
   // Allow const P& for a by-value P to avoid extra copys
   return is_lvalue_reference_type(hook_type) && remove_reference(hook_type) == add_const(target_type);
-}
-
-consteval auto same_named(info scope, std::string_view name) -> std::vector<info> {
-  auto name_check = [name](info member) {
-    return is_function(member) && has_identifier(member) && identifier_of(member) == name;
-  };
-  return members_of(scope, std::meta::access_context::unchecked()) | std::ranges::views::filter(name_check) |
-         std::ranges::to<std::vector>();
 }
 
 consteval auto fits(const shape& hook, info target) -> bool {
@@ -46,10 +38,12 @@ consteval auto fits(const shape& hook, info target) -> bool {
   });
 }
 
-consteval auto target_of(const shape& hook) -> std::optional<info> {
+template <info Scope, info Name>
+inline constexpr auto same_named_cached = std::define_static_array(same_named_as<Scope, Name>());
+
+consteval auto target_of(const shape& hook, std::span<const info> candidates) -> std::optional<info> {
   std::optional<info> found;
-  auto fn = std::meta::has_template_arguments(hook.fn) ? template_of(hook.fn) : hook.fn;
-  for (auto m : same_named(hook.where, identifier_of(fn))) {
+  for (auto m : candidates) {
     if (!fits(hook, m))
       continue;
 
