@@ -44,6 +44,7 @@ endif()
 if(DL_BUILD_TESTS)
   enable_testing()
   add_subdirectory(tests/dl)
+  add_subdirectory(tests/compile_steps)
 endif()
 
 if(DL_BUILD_EXAMPLES)
