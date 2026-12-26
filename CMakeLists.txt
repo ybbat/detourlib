@@ -4,6 +4,7 @@ project(detourlib VERSION 0.0.3 DESCRIPTION "Function hooking driven by C++26 re
 
 option(DL_BUILD_TESTS "Build the tests" ${PROJECT_IS_TOP_LEVEL})
 option(DL_BUILD_EXAMPLES "Build the examples" ${PROJECT_IS_TOP_LEVEL})
+option(DL_BUILD_BENCHMARKS "Build the benchmarks" ${PROJECT_IS_TOP_LEVEL})
 option(DL_INSTALL "Generate the install rules" ${PROJECT_IS_TOP_LEVEL})
 option(DL_REFLECTION_FLAGS "Add the compiler's reflection flag to everything that links dl::dl" ON)
 
@@ -47,4 +48,8 @@ endif()
 
 if(DL_BUILD_EXAMPLES)
   add_subdirectory(examples)
+endif()
+
+if(DL_BUILD_BENCHMARKS)
+  add_subdirectory(bench)
 endif()
