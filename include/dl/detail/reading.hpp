@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <meta>
 #include <optional>
+#include <span>
 #include <vector>
 
 #include "dl/detail/compat.hpp"
@@ -170,6 +171,10 @@ consteval auto where_of(info source, info hook) -> std::optional<info> {
   return scope_for(parent, hooks, scope);
 }
 
+// use when can't use cached shape
+consteval auto when_of(info hook) -> annotations::when {
+  return extract<annotations::when>(annotations_of_with_type(hook, ^^annotations::when)[0]);
+}
 // information about a hook from its declaration
 struct shape {
   consteval explicit shape(info hook)
@@ -178,6 +183,7 @@ struct shape {
   consteval explicit shape(info hook, info where_)
       : when(extract<annotations::when>(annotations_of_with_type(hook, ^^annotations::when)[0])), where(where_),
         fn(hook) {
+    std::vector<info> args_v;
     for (auto p : std::meta::parameters_of(hook)) {
       // this
       if (std::meta::is_explicit_object_parameter(p))
@@ -189,8 +195,9 @@ struct shape {
       else if (is_original_type(std::meta::type_of(p)))
         original.emplace(p);
       else
-        args.push_back(p);
+        args_v.push_back(p);
     }
+    args = std::define_static_array(args_v);
   }
 
   annotations::when when;
@@ -199,7 +206,13 @@ struct shape {
   std::optional<info> self = {};
   std::optional<info> result = {};
   std::optional<info> original = {};
-  std::vector<info> args = {};
+  std::span<const info> args = {};
 };
+
+template <info Hook>
+inline constexpr shape shape_cached{Hook};
+
+template <info Hook, info Where>
+inline constexpr shape shape_cached_where{Hook, Where};
 
 } // namespace dl::inline v0::detail

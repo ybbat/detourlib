@@ -28,7 +28,7 @@ template <info Source, info Hook>
 inline constexpr auto target_cached = [] {
   if constexpr (constexpr auto where = where_cached<Source, Hook>; where.has_value()) {
     constexpr auto name = std::meta::has_template_arguments(Hook) ? template_of(Hook) : Hook;
-    return target_of(shape(Hook, *where), same_named_cached<*where, name>);
+    return target_of(shape_cached_where<Hook, *where>, same_named_cached<*where, name>);
   } else {
     return std::nullopt;
   }
@@ -104,7 +104,7 @@ consteval auto layers_on(info target) -> std::vector<info> {
   std::vector<info> replaces;
   for (std::size_t i = 0; i < hooks_cached<Source>.size(); i++) {
     if (hook_targets_cached<Source>[i] == target)
-      (shape(hooks_cached<Source>[i]).when == annotations::replace ? replaces : out).push_back(hooks_cached<Source>[i]);
+      (when_of(hooks_cached<Source>[i]) == annotations::replace ? replaces : out).push_back(hooks_cached<Source>[i]);
   }
   out.append_range(replaces);
   return out;
@@ -137,7 +137,7 @@ struct thunk;
 template <info Source, info Target, options Opts, typename R, typename... A>
 struct thunk<Source, Target, Opts, original<R, A...>> {
   static constexpr auto layers = std::define_static_array(layers_on<Source>(Target));
-  static_assert(std::ranges::count_if(layers, [](info hook) { return shape(hook).when == annotations::replace; }) <= 1,
+  static_assert(std::ranges::count_if(layers, [](info hook) { return when_of(hook) == annotations::replace; }) <= 1,
                 "can only have one replace hook per target");
 
   static inline void* next = nullptr;
@@ -160,7 +160,7 @@ struct thunk<Source, Target, Opts, original<R, A...>> {
         return reinterpret_cast<R (*)(A...) noexcept(Nothrow)>(next)(static_cast<A&&>(a)...);
     } else {
       constexpr info hook = layers[I];
-      constexpr auto when = shape(hook).when;
+      constexpr auto when = when_of(hook);
       if constexpr (when == annotations::before) {
         std::nullptr_t none{};
         call_guarded<hook, false>(none, a...);
@@ -189,8 +189,8 @@ private:
   // extra signifies if this is a [[=result]] or original (can only have one)
   template <info Hook, bool Last, typename Extra>
   static auto call(Extra& extra, A&... a) -> decltype(auto) {
-    constexpr bool takes_extra = shape(Hook).result.has_value() || shape(Hook).original.has_value();
-    static_assert(!takes_extra || extra_is_last(shape(Hook)), "[[=result]] or original must be last parameter");
+    constexpr bool takes_extra = shape_cached<Hook>.result.has_value() || shape_cached<Hook>.original.has_value();
+    static_assert(!takes_extra || extra_is_last(shape_cached<Hook>), "[[=result]] or original must be last parameter");
 
     if constexpr (takes_extra)
       return (&[:Hook:])(static_cast<std::conditional_t<Last, A&&, A&>>(a)..., extra);

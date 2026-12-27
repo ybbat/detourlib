@@ -1,5 +1,6 @@
 #include <meta>
 #include <optional>
+#include <span>
 #include <string_view>
 #include <vector>
 
@@ -154,7 +155,7 @@ TEST_CASE("hooks_of_hs lists finds a hook_struct's hooks") {
                   hooks{^^members::member, ^^members::static_member, expected_templated, members::hidden_reflection});
 }
 
-consteval auto types_of(const std::vector<info>& ps) -> std::vector<std::meta::info> {
+consteval auto types_of(const std::span<const info>& ps) -> std::vector<std::meta::info> {
   std::vector<std::meta::info> out;
   out.reserve(ps.size());
   for (auto p : ps)
