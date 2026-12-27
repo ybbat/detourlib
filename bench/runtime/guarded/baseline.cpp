@@ -1,6 +1,7 @@
 // baseline; cheapest possible hand written detour
 
 void maythrow(int a);
+void report_current_exception_standin() noexcept;
 
 namespace bench_baseline {
 
@@ -11,7 +12,11 @@ namespace bench_baseline {
 int (*original)(int) = nullptr;
 
 int detour(int a) {
-  maythrow(a);
+  try {
+    maythrow(a);
+  } catch (...) {
+    report_current_exception_standin();
+  }
   return original(a);
 }
 

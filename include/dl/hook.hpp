@@ -13,6 +13,10 @@ namespace detail {
   struct result_tag {};
 } // namespace detail
 
+struct options {
+  bool catch_exceptions = true; // false lets exception reach the caller
+};
+
 inline namespace annotations {
   // [[=before]], [[=after]], [[=replace]]
   // designates when the hook runs in relation to the original

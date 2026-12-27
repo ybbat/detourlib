@@ -2,10 +2,7 @@
 ; enter<0> (target)
 cmp edi, 49
 jle .L1
-sub rsp, 8
-call [QWORD PTR dl::next<target>[rip]]
-add rsp, 8
-ret
+jmp [QWORD PTR dl::next<target>[rip]]
 .L1:
 mov eax, 42
 ret

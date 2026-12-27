@@ -11,6 +11,7 @@
 #include "dl/detail/reading.hpp"
 #include "dl/detail/resolve.hpp"
 #include "dl/detail/thunk.hpp"
+#include "dl/hook.hpp"
 
 namespace dl::inline v0 {
 
@@ -34,7 +35,7 @@ concept hook_backend = requires(Backend& backend, void* target, void* detour) {
 };
 
 // note: returning false destroys the RAII handles, so there are no partial installs
-template <std::meta::info Source, hook_backend Backend>
+template <std::meta::info Source, options Opts, hook_backend Backend>
 [[nodiscard]] auto install(Backend&& b = Backend{}, log_fn log = nullptr) -> bool {
   static_assert(is_namespace(Source) || detail::has_modify_base(Source) || detail::matches_by_path(Source),
                 "not a namespace or a hook struct");
@@ -87,7 +88,7 @@ template <std::meta::info Source, hook_backend Backend>
 
   i = 0;
   template for (constexpr auto target : targets) {
-    using thunk = detail::thunk<Source, target>;
+    using thunk = detail::thunk<Source, target, Opts>;
     auto& h = handles[i].emplace(b.hook(addresses[i], thunk::detour()));
     i++;
     if (!h) {
@@ -115,14 +116,24 @@ template <std::meta::info Source, hook_backend Backend>
   return true;
 }
 
-template <std::meta::info Hooks, std::meta::info Scope, hook_backend Backend>
+template <std::meta::info Source, hook_backend Backend>
+[[nodiscard]] auto install(Backend&& b = Backend{}, log_fn log = nullptr) -> bool {
+  return install<Source, options{}>(std::forward<Backend>(b), log);
+}
+
+template <std::meta::info Hooks, std::meta::info Scope, options Opts, hook_backend Backend>
 [[nodiscard]] auto install(Backend&& b = Backend{}, log_fn log = nullptr) -> bool {
   static_assert(is_namespace(Hooks) ? is_namespace(Scope)
                                     : detail::is_complete_class(Hooks) &&
                                           (std::meta::is_namespace(Scope) || detail::is_complete_class(Scope)),
                 "install<^^hooks, ^^scope> takes a namespace of hooks and a namespace, or a struct of hooks and a "
                 "namespace/class");
-  return install<^^detail::by_path<Hooks, Scope>>(std::forward<Backend>(b), log);
+  return install<^^detail::by_path<Hooks, Scope>, Opts>(std::forward<Backend>(b), log);
+}
+
+template <std::meta::info Hooks, std::meta::info Scope, hook_backend Backend>
+[[nodiscard]] auto install(Backend&& b = Backend{}, log_fn log = nullptr) -> bool {
+  return install<Hooks, Scope, options{}>(std::forward<Backend>(b), log);
 }
 
 } // namespace dl::inline v0

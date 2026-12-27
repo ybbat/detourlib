@@ -213,4 +213,17 @@ TEST_CASE("a hook that throws is skipped and logged") {
   CHECK(messages[1] == "thunk::throwing::fns::risky threw: after");
 }
 
+namespace uncaught {
+  struct fns : dl::modify<^^target> {
+    [[= before]] static void risky(int) { throw std::runtime_error("before"); }
+  };
+} // namespace uncaught
+
+TEST_CASE("verify that the catch_exceptions = false disables the guard") {
+  dummy_backend b;
+  constexpr dl::options opts{.catch_exceptions = false};
+  REQUIRE(dl::install<^^uncaught, opts>(b));
+  CHECK_THROWS_AS(b.detour<int(int)>(0)(2), std::runtime_error);
+}
+
 } // namespace thunk

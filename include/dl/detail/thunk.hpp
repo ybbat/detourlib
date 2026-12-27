@@ -131,11 +131,11 @@ struct member_entry {
   }
 };
 
-template <info Source, info Target, typename Original = [:original_for(Target):]>
+template <info Source, info Target, options Opts = options{}, typename Original = [:original_for(Target):]>
 struct thunk;
 
-template <info Source, info Target, typename R, typename... A>
-struct thunk<Source, Target, original<R, A...>> {
+template <info Source, info Target, options Opts, typename R, typename... A>
+struct thunk<Source, Target, Opts, original<R, A...>> {
   static constexpr auto layers = std::define_static_array(layers_on<Source>(Target));
   static_assert(std::ranges::count_if(layers, [](info hook) { return shape(hook).when == annotations::replace; }) <= 1,
                 "can only have one replace hook per target");
@@ -213,11 +213,11 @@ private:
 #endif
 
   // prevent a thrown exception in hook from reaching the target's caller (could likely crash the process)
-  // noexcept hooks aren't wrapped
+  // noexcept hooks aren't wrapped, hooks aren't wrapped if disabled in options
   template <info Hook, bool Last, typename Extra>
   [[gnu::always_inline]] static auto call_guarded(Extra& extra, A&... a) -> decltype(call<Hook, Last>(extra, a...)) {
 #if __cpp_exceptions
-    if constexpr (!std::meta::is_noexcept(Hook)) {
+    if constexpr (Opts.catch_exceptions && !std::meta::is_noexcept(Hook)) {
       try {
         return call<Hook, Last>(extra, a...);
       } catch (...) {
