@@ -151,8 +151,15 @@ struct thunk<Source, Target, Opts, original<R, A...>> {
       return reinterpret_cast<void*>(&enter<>);
   }
 
+  // enter takes the args by value, layers then takes them by reference so they aren't moved unnecessarily
   template <std::size_t I = 0, bool Nothrow = false>
   static auto enter(A... a) noexcept(Nothrow) -> R {
+    return layer<I, Nothrow>(a...);
+  }
+
+private:
+  template <std::size_t I, bool Nothrow>
+  [[gnu::always_inline]] static auto layer(A&... a) noexcept(Nothrow) -> R {
     if constexpr (I == layers.size()) {
       if constexpr (member_call)
         return member_entry<thunk, R, A...>::template call<Nothrow>(next, static_cast<A&&>(a)...);
@@ -164,16 +171,16 @@ struct thunk<Source, Target, Opts, original<R, A...>> {
       if constexpr (when == annotations::before) {
         std::nullptr_t none{};
         call_guarded<hook, false>(none, a...);
-        return enter<I + 1, Nothrow>(static_cast<A&&>(a)...);
+        return layer<I + 1, Nothrow>(a...);
       } else if constexpr (when == annotations::replace) {
         original<R, A...> inner{&enter < I + 1, Nothrow || std::meta::is_noexcept(hook) > };
         return call<hook, true>(inner, a...);
       } else if constexpr (std::is_void_v<R>) {
-        enter<I + 1, Nothrow>(a...);
+        enter<I + 1, Nothrow>(a...); // note: copies, hook reads args after original has used them
         std::nullptr_t none{};
         call_guarded<hook, true>(none, a...);
       } else {
-        R result = enter<I + 1, Nothrow>(a...);
+        R result = enter<I + 1, Nothrow>(a...); // note: copies, hook reads args after original has used them
         if constexpr (std::is_void_v<decltype(call<hook, true>(result, a...))>) {
           call_guarded<hook, true>(result, a...);
           return result;
@@ -184,7 +191,6 @@ struct thunk<Source, Target, Opts, original<R, A...>> {
     }
   }
 
-private:
   // Last means this is hook is the last use of the arguments (i.e. not a before detour), so by-value args can be moved
   // extra signifies if this is a [[=result]] or original (can only have one)
   template <info Hook, bool Last, typename Extra>

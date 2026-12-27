@@ -85,6 +85,7 @@ How to read: baseline on left, ours on right. `6 (+6) = 6 (+5)` for example mean
 | `layers` | 6 = 6 | 6 = 6 | 6 = 6 | 7 = 7 |
 | `guarded` | 6 (+6) = 6 (+5) ¹ | 6 (+5) = 6 (+5) | 8 (+7) = 8 (+5) ¹ | 10 (+9) = 10 (+9) |
 | `catch_exceptions = false` | 6 = 6 | 6 = 6 | 6 = 6 | 8 = 8 |
+| `nontrivial_args` | 53 (+16) = 53 (+14) ¹ | 31 (+9) = 31 (+9) | 48 (+11) = 48 (+10) ¹ | 38 (+17) = 38 (+17) |
 
 ¹ GCC try-catch wrapped detours are an extra instruction or two on the cold path than ours. This is because GCC moves the catch block into a separate cold section and then must jump back to the normal path. I believe it's not doing this for dl because they are templates. You can certainly work around this so I obviously wouldn't interpret this as dl being better than optimal hand written code.
 

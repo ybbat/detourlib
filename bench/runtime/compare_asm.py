@@ -21,7 +21,7 @@ runtime = root / "bench" / "runtime"
 
 baseline_symbol = re.compile(r"6detourE|^\?detour@")
 dl_symbol = re.compile(r"5enterIL[my]\d+E|^\?\?\$enter@|^\?enter@\?\$member_entry@")  # thunk::enter<N> (Itanium or MSVC), MSVC member_entry::enter
-
+no_return = re.compile(r"__stack_chk_fail|_Unwind_Resume|__cxa_throw|__cxa_rethrow|std::terminate|\babort\b")
 
 def cmd(*args):
   result = subprocess.run(args, capture_output=True, text=True, check=False)
@@ -151,6 +151,8 @@ def reachable(lines):
     words = re.sub(r"^(rex64|rex\.W) ", "", lines[i]).split()
     op, target = words[0] if words else "", words[-1] if len(words) > 1 else ""
     if op in ("ret", "ud2", "int3") or (op == "jmp" and target not in labels):  # return, trap, tail call
+      continue
+    if op == "call" and no_return.search(lines[i]):  # what follows belongs to a landing pad, not this path
       continue
     if op.startswith("j") and target in labels:
       todo.append(labels[target])
