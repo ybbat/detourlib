@@ -51,20 +51,13 @@ int main() {
 
 ### Currently working
 
-- `before` annotation for hooks that run before the target function
-- `after` annotation for hooks that run after the target function, with an optional `[[=result]]` argument to give access to the return value of the original function, and can change it if taken by reference
-- `replace` annotation for hooks that completely replace the target function, with an optional `dl::original_fn<^^target>` argument that allows you to call the original function from inside your hook
-- use `install` to install your hooks using your chosen backend
-- targets can be members, static members, or free function in a namespace
-- overloads are told apart using the hook's parameters
-- hooks are checked against its target at compile time and will error if a hook fits no function or fits multiple functions and there isn't enough information to determine which is correct
-- `install` wont install hooks that have already been installed, and will not install onto a target if another target shares that address (this can happen when compilers do ICF)
-- `install` is atomic, and will undo partial installs after a failure
-- several hooks on one target is supposed, they are composed into one detour at compile time with no runtime cost
-- safetyhook backend included, currently any type can be used as a backend as long as it has `hook(void* target, void* detour)` that retruns a RAII hook hadnle (`explicit operator bool`, `trampoline() -> void*`, `enable() -> bool`)
-- virtual targets with `[[=dl::symbol{"Module.dll", "mangled name"}]]`
-- guards to catch exceptions thrown by hooks (before/after only) so a bug in a hook cannot crash the application (0 runtime cost on hot path, disabled completely on `noexcept` hooks)
-- optional log callback to give reason why an install failed, and to report exceptions caught inside a guard
+- `before`, `after` (+ `[[=result]]` to read/change return value), and `replace` (+ `dl::original_fn<^^target>` to call original func)
+- supports targetting: member functions. static functions. free functions. virtual functions with `[[= dl::symbol{"Module.dll", "mangledname"}]]`.
+- multiple hooks on single target is composed into a single detour with no run time cost
+- `install` is used to install your hooks in an atomic way
+- optional logger callback, currently used for reporting why an install failed, and for reporting exceptions if guard enabled.
+- by default hooks are guarded so exceptions thrown by a hook do not propagate to the caller which could crash if caller doesn't expect any. if an exception occurs it will be caught and logged. the hot path (where exceptions aren't thrown) is free on linux, +2 instructions on windows. guard is disabled if hook is `noexcept`, or if `catch_exceptions` is set to `false` in the dl options struct (optionally passed to install).
+-  `safetyhook` backend included, but others can be implemented and used. a backend is any type with `hook(target, detour)` returning a RAII handle (`explicit operator bool`, `trampoline()`, `enable()`).
 
 ### Planned (in no particular order)
 - `auto original` for replace instead of having to write the full `dl::original_fn<^^target> original`
@@ -73,6 +66,37 @@ int main() {
 - uninstalling or toggling hooks
 - extend resolver
 - more types of hooks
+
+## Costs
+
+### Runtime
+
+See `bench/runtime/` for scenarios. The ASM output for each scenario using a minimal hand written equivalent has been compared against the dl + safetyhook backend equivalent.
+
+`bench/runtime/expected` contains the last run ASM output.
+
+How to read: baseline on left, ours on right. `6 (+6) = 6 (+5)` for example means the baseline was 6 instructions (+ an extra 6 instructions if an exception occured) and dl output 6 instructions (+ an extra 5 instructions if an exception occured).
+
+| Scenario | GCC 16 Linux | Clang 21 Linux | GCC 16 MinGW-w64 | clang-cl 21 MSVC |
+| --- | --- | --- | --- | --- |
+| `before` | 2 = 2 | 2 = 2 | 2 = 2 | 2 = 2 |
+| `after` | 5 = 5 | 5 = 5 | 5 = 5 | 6 = 6 |
+| `replace` | 5 = 5 | 5 = 5 | 5 = 5 | 5 = 5 |
+| `layers` | 6 = 6 | 6 = 6 | 6 = 6 | 7 = 7 |
+| `guarded` | 6 (+6) = 6 (+5) ¹ | 6 (+5) = 6 (+5) | 8 (+7) = 8 (+5) ¹ | 10 (+9) = 10 (+9) |
+| `catch_exceptions = false` | 6 = 6 | 6 = 6 | 6 = 6 | 8 = 8 |
+
+¹ GCC try-catch wrapped detours are an extra instruction or two on the cold path than ours. This is because GCC moves the catch block into a separate cold section and then must jump back to the normal path. I believe it's not doing this for dl because they are templates. You can certainly work around this so I obviously wouldn't interpret this as dl being better than optimal hand written code.
+
+### Compile time
+
+Some rough and simple wall time benchmarks for two scenarios can be seen below (run on a 7800X3D). "lots of hooks" is a file with 100 hooks split over 9 hook structs. "large scope" is hooking a target at the bottom of a namespace with 30,000 declarations (windows.h has 27k~ declarations for context). `tests/compile_steps` test the same scenarios with a reduced (25% of default) `fconstexpr-steps` (clang only) to ensure constant evaluation steps don't get bloated. 
+
+| Scenario | GCC 16 Linux | Clang 21 Linux | GCC 16 MinGW-w64 | clang-cl 21 MSVC |
+| --- | --- | --- | --- | --- |
+| baseline (include library only) | 0.4 s | 0.7 s | 0.5 s | 0.9 s |
+| lots of hooks | 1.8 s | 3.2 s | 2.1 s | 3.5 s |
+| large scope | 1.0 s | 1.0 s | 1.3 s | 1.2 s |
 
 ## Supported toolchains
 
@@ -109,3 +133,16 @@ No module provided at this point, support just isn't there yet and it would add 
 | upstream Clang and compilers built on it (Apple Clang, Intel icx, ...) | No reflection support yet |
 | EDG and compilers built on it (nvc++, ...) | EDG has experimental reflection support on Compiler Exporer, but no `template for` which we require |
 | GCC + libc++, clang-p2996 + libstdc++ | each `<meta>` uses its own compiler's built-ins |
+
+## Usage
+
+cmake `FetchContent` usage:
+
+```cmake
+include(FetchContent)
+FetchContent_Declare(detourlib GIT_REPOSITORY https://github.com/ybbat/detourlib.git GIT_TAG v0.0.3)
+FetchContent_MakeAvailable(detourlib)
+target_link_libraries(my_target PRIVATE dl::dl)
+```
+
+The backend is not fetched automatically, add safetyhook or your own backend as you normally would.
