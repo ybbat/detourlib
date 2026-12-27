@@ -141,7 +141,7 @@ cmake `FetchContent` usage:
 
 ```cmake
 include(FetchContent)
-FetchContent_Declare(detourlib GIT_REPOSITORY https://github.com/ybbat/detourlib.git GIT_TAG v0.0.3)
+FetchContent_Declare(detourlib GIT_REPOSITORY https://github.com/ybbat/detourlib.git GIT_TAG v0.0.4)
 FetchContent_MakeAvailable(detourlib)
 target_link_libraries(my_target PRIVATE dl::dl)
 ```
