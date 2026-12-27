@@ -120,13 +120,14 @@ consteval auto extra_is_last(const shape& hook) -> bool {
 // the original, so the calls match
 template <typename Thunk, typename R, typename Self, typename... A>
 struct member_entry {
-  using pointer = R (member_entry::*)(A...);
+  // using pointer = R (member_entry::*)(A...);
 
   auto enter(A... a) -> R { return Thunk::template enter<>(reinterpret_cast<Self>(*this), static_cast<A&&>(a)...); }
 
-  static auto call(void* next, Self self, A... a) -> R {
+  template <bool Nothrow>
+  static auto call(void* next, Self self, A... a) noexcept(Nothrow) -> R {
     auto* object = reinterpret_cast<member_entry*>(const_cast<std::remove_cvref_t<Self>*>(&self));
-    return (object->*std::bit_cast<pointer>(next))(static_cast<A&&>(a)...);
+    return (object->*std::bit_cast<R (member_entry::*)(A...) noexcept(Nothrow)>(next))(static_cast<A&&>(a)...);
   }
 };
 
@@ -150,29 +151,29 @@ struct thunk<Source, Target, original<R, A...>> {
       return reinterpret_cast<void*>(&enter<>);
   }
 
-  template <std::size_t I = 0>
-  static auto enter(A... a) -> R {
+  template <std::size_t I = 0, bool Nothrow = false>
+  static auto enter(A... a) noexcept(Nothrow) -> R {
     if constexpr (I == layers.size()) {
       if constexpr (member_call)
-        return member_entry<thunk, R, A...>::call(next, static_cast<A&&>(a)...);
+        return member_entry<thunk, R, A...>::template call<Nothrow>(next, static_cast<A&&>(a)...);
       else
-        return reinterpret_cast<R (*)(A...)>(next)(static_cast<A&&>(a)...);
+        return reinterpret_cast<R (*)(A...) noexcept(Nothrow)>(next)(static_cast<A&&>(a)...);
     } else {
       constexpr info hook = layers[I];
       constexpr auto when = shape(hook).when;
       if constexpr (when == annotations::before) {
         std::nullptr_t none{};
         call_guarded<hook, false>(none, a...);
-        return enter<I + 1>(static_cast<A&&>(a)...);
+        return enter<I + 1, Nothrow>(static_cast<A&&>(a)...);
       } else if constexpr (when == annotations::replace) {
-        original<R, A...> inner{&enter<I + 1>};
+        original<R, A...> inner{&enter < I + 1, Nothrow || std::meta::is_noexcept(hook) > };
         return call<hook, true>(inner, a...);
       } else if constexpr (std::is_void_v<R>) {
-        enter<I + 1>(a...);
+        enter<I + 1, Nothrow>(a...);
         std::nullptr_t none{};
         call_guarded<hook, true>(none, a...);
       } else {
-        R result = enter<I + 1>(a...);
+        R result = enter<I + 1, Nothrow>(a...);
         if constexpr (std::is_void_v<decltype(call<hook, true>(result, a...))>) {
           call_guarded<hook, true>(result, a...);
           return result;

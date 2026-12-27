@@ -20,7 +20,7 @@ root = pathlib.Path(__file__).resolve().parent.parent.parent
 runtime = root / "bench" / "runtime"
 
 baseline_symbol = re.compile(r"6detourE|^\?detour@")
-dl_symbol = re.compile(r"5enterIL[my]\d+E|^\?\?\$enter@")  # thunk::enter<N>, Itanium or MSVC mangling
+dl_symbol = re.compile(r"5enterIL[my]\d+E|^\?\?\$enter@|^\?enter@\?\$member_entry@")  # thunk::enter<N> (Itanium or MSVC), MSVC member_entry::enter
 
 
 def cmd(*args):
@@ -102,6 +102,9 @@ def functions(asm):
           found[current].append(name + ":")
       elif current is not None and re.match(r"\?(catch|dtor)\$\d+@\?0\?", name) and current in name:
         found[current].append("; funclet")  # MSVC's catch handler, a separate function the unwinder calls: keep it with its parent
+      elif name.endswith(".cold") and name.removesuffix(".cold") in found:
+              current = name.removesuffix(".cold")  # GCC's split-off unlikely code (catch blocks): the rest of the same function
+              found[current].append("; cold part")
       else:  # a function or data: starts something new
         current = name
         found[current] = []
